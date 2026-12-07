@@ -9,7 +9,7 @@ class El{
 const cache={};
 const store=new Map(), sess=new Map();
 const sandbox={
-  console, setInterval, clearInterval, setTimeout,
+  console, assert, setInterval, clearInterval, setTimeout,
   window:{}, document:{
     querySelector:s=>(cache[s] ||= new El()),
     querySelectorAll:()=>[],
@@ -161,5 +161,84 @@ const sql=fs.readFileSync(__dirname+'/../supabase/unlock-test-accounts.sql','utf
 assert(sql.includes("level = 20") && sql.includes('total_xp = 8282') && sql.includes('coins = 5000') && sql.includes("plan = 'pro_lifetime'") && sql.includes('pro_test = true'), 'unlock-test-accounts.sql com os valores certos');
 assert(sql.includes("where email in ('mah@fitrpg.teste', 'ramiro@fitrpg.teste')"), 'SQL só afeta as duas contas de teste');
 console.log('ok - index.html (logo -> home, SVG), app.css (gaveta, logo 36px), unlock-test-accounts.sql');
-console.log('\nE2E passou: login, missão, dano ao boss, capítulo, loot, perfis separados e treino conjunto.');
-process.exit(0);
+// 10. Traje, ícones e pedidos de amizade (2026-12-07)
+const D=S.FITRPG_DATA, AV=S.FITRPG_AVATAR;
+const st=()=>vm.runInContext('state',sandbox); // state é const no app.js: não vira S.state
+assert(st().user.classId==='feiticeiro', 'Mah é feiticeiro no app (não guerreiro)');
+const torsoUsable=D.EQUIPMENT.filter(e=>e.slot==='torso'&&AV.itemUsableByClass(e,'feiticeiro'));
+assert(torsoUsable.length>1, 'mais de 1 traje para a Mah: '+torsoUsable.length);
+const robe=torsoUsable.find(e=>e.gear==='robe');
+const avBefore=S.avatarSVG(st().user,150);
+S.drawerEquip('torso',robe.id,'backpack');
+assert(st().user.avatar.torso===robe.id, 'traje equipado no avatar');
+assert(S.avatarSVG(st().user,150)!==avBefore, 'avatar muda ao equipar o traje');
+S.drawerUnequip('torso','backpack');
+assert(st().user.avatar.torso===AV.SLOT_DEFAULTS.torso, 'desequipar remove o traje');
+// Filtro da loja não fica preso entre slots (era o "só aparece UM traje")
+st().shopColor='#3f4a7a'; st().shopType='robe';
+S.shopModal('head'); S.shopModal('torso');
+assert(st().shopColor===null && st().shopType===null, 'trocar de slot na loja limpa os filtros');
+S.closeModal();
+// Ícones desenhados (SVG) nas telas dos prints: boss, loot do capítulo, missões
+S.go('home');
+assert(view().includes('questIcon'), 'missões da semana têm ícone desenhado');
+assert(view().includes('lootIcon'), 'loot do capítulo tem ícone desenhado');
+assert(view().includes('hitSq'), 'boss tem os 3 quadrados de golpe');
+S.bossModal('desmotivacao');
+assert(cache['#modalRoot'].innerHTML.includes('<svg'), 'modal do boss tem ícones desenhados');
+S.closeModal();
+// Social: só código, sem formulário manual com números
+S.go('social');
+assert(view().includes('Pedidos de amizade'), 'Social tem a área de pedidos de amizade');
+assert(view().includes('Buscar código'), 'adicionar amigo é só por código');
+assert(!view().includes('showFriendForm') && !view().includes('+ Adicionar amigo'), 'sem formulário manual de amigo com números');
+console.log('ok - traje equipa/desequipa e muda o avatar; filtros da loja resetam; ícones nas telas; Social só por código');
+
+// O fluxo de pedido usa funções async; promises criadas no contexto vm só
+// resolvem no próximo tick do event loop — por isso o teste roda DENTRO do
+// sandbox (await no mesmo realm) e o processo espera um sinal de conclusão.
+const friendFlowSrc = `
+(async()=>{
+  try{
+    // Simula dois estranhos: limpa a amizade semeada e os pedidos
+    db.friendships['mah@fitrpg.teste']=[]; db.friendships['ramiro@fitrpg.teste']=[]; db.friendRequests=[]; saveDB();
+    assert(friends().length===0, 'sem amizade antes do pedido');
+    await sendFriendRequest('FRPG-RAM01');
+    const stored=JSON.parse(localStorage.getItem('fitrpg-public-v1'));
+    assert(stored.friendRequests.length===1 && stored.friendRequests[0].status==='pending', 'pedido criado como pendente');
+    assert(pendingOutgoing().length===1, 'Mah vê o pedido como pendente');
+    assert(friends().length===0, 'ainda não são amigos antes do aceite');
+    await sendFriendRequest('FRPG-RAM01');
+    assert(JSON.parse(localStorage.getItem('fitrpg-public-v1')).friendRequests.length===1, 'enviar de novo não duplica o pedido');
+    // Ramiro entra e vê a notificação/pedido para aceitar ou recusar
+    logout(); document.querySelector('#email').value='ramiro@fitrpg.teste'; document.querySelector('#password').value='fitrpg-ramiro-2026'; login();
+    assert(pendingIncoming().length===1 && pendingIncoming()[0].from==='mah@fitrpg.teste', 'Ramiro recebe o pedido da Mah');
+    go('social');
+    const socialHtml=document.querySelector('#view').innerHTML;
+    assert(socialHtml.includes('Pedidos de amizade') && socialHtml.includes('Aceitar'), 'Ramiro vê o pedido com Aceitar/Recusar');
+    await respondFriendRequest(pendingIncoming()[0].id,true);
+    assert(JSON.parse(localStorage.getItem('fitrpg-public-v1')).friendRequests[0].status==='accepted', 'pedido marcado como aceito');
+    assert(friends().some(f=>f.email==='mah@fitrpg.teste'), 'Ramiro vê Mah como amiga após aceitar');
+    assert(JSON.parse(localStorage.getItem('fitrpg-public-v1')).friendships['mah@fitrpg.teste'].includes('ramiro@fitrpg.teste'), 'amizade mútua após o aceite');
+    // Mini-perfil com os dados REAIS do perfil da Mah (nível, XP, classe, avatar)
+    miniProfile('mah@fitrpg.teste');
+    const modalHtml=document.querySelector('#modalRoot').innerHTML;
+    assert(modalHtml.includes('Mah') && modalHtml.includes('Nível 20') && modalHtml.includes('Feiticeiro'), 'mini-perfil da Mah com os dados reais dela');
+    closeModal();
+    // De volta como Mah: Ramiro é amigo, e enviar pedido de novo é bloqueado
+    logout(); document.querySelector('#email').value='mah@fitrpg.teste'; document.querySelector('#password').value='fitrpg-mah-2026'; login();
+    assert(friends().some(f=>f.email==='ramiro@fitrpg.teste'), 'Mah vê Ramiro como amigo após o aceite');
+    await sendFriendRequest('FRPG-RAM01');
+    assert(JSON.parse(localStorage.getItem('fitrpg-public-v1')).friendRequests.length===1, 'pedido para quem já é amigo não é criado');
+    globalThis.__friendFlowDone='ok';
+  }catch(e){ globalThis.__friendFlowDone='erro: '+(e&&e.stack||e); }
+})();
+`;
+vm.runInContext(friendFlowSrc, sandbox);
+const poll=setInterval(()=>{
+  if(!sandbox.__friendFlowDone) return;
+  clearInterval(poll);
+  if(sandbox.__friendFlowDone!=='ok'){ console.error('E2E falhou na seção 10 (pedido de amizade):', sandbox.__friendFlowDone); process.exit(1); }
+  console.log('ok - pedido por código: pendente -> notificação -> aceitar -> amigos com dados reais do perfil');
+  console.log('\nE2E passou: login, missão, dano ao boss, capítulo, loot, perfis separados, treino conjunto, traje, ícones e pedidos de amizade.');
+}, 5);

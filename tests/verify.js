@@ -109,4 +109,42 @@ const scoreRanking=entries=>{ const mx=Math.max(1,...entries.map(e=>e.xp)), md=M
 ok('ranking: líder em tudo = 100 pontos', scoreRanking([{xp:100,bossDamage:300,workouts:4},{xp:50,bossDamage:150,workouts:2}])[0].score===100);
 ok('ranking: metade em tudo = 50 pontos', scoreRanking([{xp:100,bossDamage:300,workouts:4},{xp:50,bossDamage:150,workouts:2}])[1].score===50);
 
+// --- Correções 2026-12-07: traje, ícones, pedidos de amizade ---
+// Trajes por classe: a Mah (feiticeiro) tem mais de 1 traje usável e o avatar
+// muda ao equipar (o bug era filtro preso + página sem re-renderizar).
+const torsoFor=cls=>D.EQUIPMENT.filter(e=>e.slot==='torso' && AV.itemUsableByClass(e,cls));
+ok('feiticeiro tem 26 trajes usáveis (não só 1)', torsoFor('feiticeiro').length===26);
+ok('guerreiro tem 27 trajes usáveis', torsoFor('guerreiro').length===27);
+ok('cada classe tem pelo menos 5 trajes', D.CLASSES.every(c=>torsoFor(c.id).length>=5));
+const avBefore=AV.avatarSVG(AV.normalizeAvatar({classId:'feiticeiro',torso:'torso-default'}),20,150);
+const robe=torsoFor('feiticeiro').find(e=>e.gear==='robe');
+const avAfter=AV.avatarSVG(AV.normalizeAvatar({classId:'feiticeiro',torso:robe.id}),20,150);
+ok('equipar um traje muda o sprite do avatar', avBefore!==avAfter);
+ok('desequipar volta ao traje padrão', AV.avatarSVG(AV.normalizeAvatar({classId:'feiticeiro',torso:'torso-default'}),20,150)===avBefore);
+
+// Ícones: todo ícone usado por loot/equipamento e pelas telas existe no mapa
+// ICONS do app.js (estilo Lucide do protótipo — nada de emoji no lugar).
+const appSrc=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+const iconKeys=new Set([...appSrc.matchAll(/(^|\n)\s{1,2}(\w+):'<svg/g)].map(m=>m[2]));
+const usedIcons=new Set([...D.LOOT.map(l=>l.icon), ...D.EQUIPMENT.map(e=>e.icon)]);
+[...usedIcons].forEach(k=>assert(iconKeys.has(k), 'ícone usado por item sem definição em ICONS: '+k));
+ok('todos os ícones de loot/equipamento existem em ICONS ('+usedIcons.size+' chaves)', true);
+['heart','sword','chest','chain','skull','target','check','chevR','info','globe'].forEach(k=>assert(iconKeys.has(k), 'ícone de tela sem definição em ICONS: '+k));
+ok('ícones das telas (boss/loot/missões) existem em ICONS', true);
+assert(!/ic\('gem',44\)/.test(appSrc) && !/ic\('gem',26\)/.test(appSrc), 'gavetas ainda usam ícone genérico gem');
+ok('gavetas de loot/equipamento usam o ícone próprio do item', true);
+
+// Pedidos de amizade: migração SQL existe e cobre status + classe da Mah.
+const frSql=fs.readFileSync(path.join(__dirname,'..','supabase','friend-requests.sql'),'utf8');
+ok('supabase/friend-requests.sql existe', frSql.length>500);
+ok('migração cria a coluna status em friendships', /add column if not exists status/i.test(frSql));
+ok('migração marca amizades existentes como accepted', /set status='accepted'/i.test(frSql));
+ok('migração corrige a classe da Mah para feiticeiro', /class_id='feiticeiro'/.test(frSql));
+ok('migração permite o destinatário aceitar/recusar (policy por friend_id)', /friend_id/.test(frSql) && /for update/i.test(frSql));
+ok('migração libera leitura de treinos/medalhas/bosses entre amigos aceitos', /read accepted friends (workouts|medals|defeats)/.test(frSql));
+const seedSql=fs.readFileSync(path.join(__dirname,'..','supabase','seed.sql'),'utf8');
+ok('seed.sql cria a Mah como feiticeiro', /mah@fitrpg\.teste', 'Mah', 'feminina', 'feiticeiro'/.test(seedSql));
+ok('app.js não tem mais o formulário manual de amigo com números', !/showFriendForm|saveFriend/.test(appSrc));
+ok('app.js tem o fluxo de pedido por código', /sendFriendRequest|respondFriendRequest|pendingIncoming/.test(appSrc));
+
 console.log(`\n${pass} verificações passaram.`);
