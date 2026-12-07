@@ -160,4 +160,23 @@ ok('concluir e descartar encerram a tela cheia', /state\.mission=null; state\.mi
 ok('abrir a mochila na missão sai da tela cheia (retomar depois pelo cartão)', /function openBackpackFromMission\(\)\{ state\.missionFull=false; go\('backpack'\); \}/.test(appSrc));
 ok('a tela cheia mostra só a missão, sem a lista de builds atrás', /if\(state\.mission && state\.missionFull\) return missionFullView\(\);/.test(appSrc) && /state\.mission\?resumeCardHTML\(\):''/.test(appSrc));
 
+
+// Treino conjunto com convite (2026-12-07): convite pendente -> aceitar ou
+// recusar -> mesmos exercícios, dados individuais por dono -> quando os dois
+// terminam, resultado comparativo (totais + por exercício) salvo no Histórico.
+ok('app.js tem o fluxo de convite de treino conjunto', /respondJointInvite|jointPendingIncoming|startJointMission/.test(appSrc));
+ok('app.js monta o resultado comparativo (totais + por exercício)', /buildJointResult|showJointResult|jointSideTotals/.test(appSrc));
+ok('app.js marca a conclusão individual sem encerrar para o outro', /finishJointMission|jointMyFinish|jointPartnerFinish/.test(appSrc));
+ok('app.js avisa o resultado pronto ao entrar e no Social', /maybeShowJointResult|jointUnseenResults/.test(appSrc));
+ok('app.js guarda as séries por dono (joint_sets por e-mail)', /j\.sets\[u\.email\]=mySets/.test(appSrc));
+ok('Histórico tem a seção de treinos conjuntos com o resultado', /Treinos conjuntos/.test(appSrc) && /showJointResult\('\$\{j\.id\}'\)/.test(appSrc));
+ok('Social tem a área de convites de treino conjunto', /Convites de treino conjunto/.test(appSrc));
+const jointSql=fs.readFileSync(path.join(__dirname,'..','supabase','joint-training.sql'),'utf8');
+ok('supabase/joint-training.sql existe', jointSql.length>500);
+ok('migração cria status em joint_workouts (pending/active/declined/done)', /add column if not exists status/i.test(jointSql) && /'pending','active','declined','done'/.test(jointSql));
+ok('migração guarda o fim de cada um e o resultado comparativo', /host_finished|guest_finished/.test(jointSql) && /add column if not exists result/i.test(jointSql));
+ok('migração converte convites antigos (open) em ativos', /set status='active' where status='open'/i.test(jointSql));
+ok('migração libera a leitura das séries do parceiro (participantes)', /read joint sets of participants/i.test(jointSql));
+ok('migração mantém inserir/alterar só as próprias séries', /insert own joint sets/i.test(jointSql));
+
 console.log(`\n${pass} verificações passaram.`);

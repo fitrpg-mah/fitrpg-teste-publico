@@ -103,16 +103,76 @@ assert(ram.chapter===1 && ram.totalXp===8282, 'perfil do Ramiro desbloqueado (nv
 assert(db().users['mah@fitrpg.teste'].chapter===2, 'progresso da Mah intacto após atividade do Ramiro');
 console.log('ok - Ramiro: perfil próprio capítulo 1; Mah intacta no capítulo 2');
 
-// 5. Treino conjunto Mah+Ramiro
+// 5. Treino conjunto Mah+Ramiro: convite -> aceitar -> mesmos exercícios,
+// dados individuais -> um termina e espera -> o outro termina -> comparativo
 S.go('social');
 cache['#jointFriend']={value:'mah@fitrpg.teste'}; cache['#jointRoutine']={value:'Push'};
 S.createJoint();
 let joint=db().joint;
-assert(joint.length===1 && joint[0].guest==='mah@fitrpg.teste', 'treino conjunto criado entre Ramiro e Mah');
-promptQueue=['12'];
-S.logJointSet(joint[0].id, 'supino-reto');
-assert(db().joint[0].sets['ramiro@fitrpg.teste'].length===1, 'série individual do Ramiro registrada no treino conjunto');
-console.log('ok - treino conjunto criado, série individual registrada');
+assert(joint.length===1 && joint[0].guest==='mah@fitrpg.teste' && joint[0].status==='pending', 'convite de treino conjunto criado como pendente');
+assert(S.jointPendingOutgoing().length===1, 'Ramiro vê o convite como pendente');
+S.startJointMission(joint[0].id);
+assert(vm.runInContext('state',sandbox).mission===null, 'antes do aceite, ninguém pode treinar o conjunto');
+// Mah entra e recebe o convite para aceitar ou recusar
+S.logout(); el('#email').value='mah@fitrpg.teste'; el('#password').value='fitrpg-mah-2026'; S.login();
+assert(S.jointPendingIncoming().length===1 && S.jointPendingIncoming()[0].host==='ramiro@fitrpg.teste', 'Mah recebe o convite do Ramiro');
+S.go('social');
+assert(view().includes('Convites de treino conjunto') && view().includes('Aceitar'), 'Social mostra o convite com Aceitar/Recusar');
+const mahXpBefore=db().users['mah@fitrpg.teste'].totalXp;
+S.respondJointInvite(joint[0].id,true);
+assert(db().joint[0].status==='active', 'aceitar ativa o treino conjunto');
+assert(vm.runInContext('state',sandbox).mission && vm.runInContext('state',sandbox).mission.jointId===joint[0].id, 'aceitar abre a missão em tela cheia com os exercícios do convite');
+assert(vm.runInContext('state',sandbox).mission.exercises.map(e=>e.id).join(',')==='puxada-frente,puxada-supinada,custom-meio-terra', 'os dois recebem os MESMOS exercícios (Push)');
+// Mah faz 2 séries de puxada (10 reps, 80 kg) e conclui primeiro: espera, sem comparativo
+S.addSet(0); S.addSet(0); S.toggleSetDone(0,0); S.closeModal(); S.toggleSetDone(0,1); S.closeModal();
+S.finishMission();
+assert(cache['#modalRoot'].innerHTML.includes('Aguardando Ramiro Jr terminar'), 'quem termina primeiro vê "aguardando o parceiro", não o comparativo');
+joint=db().joint;
+assert(joint[0].status==='active' && !joint[0].result, 'com só um terminado, ainda não há resultado');
+assert(joint[0].guestFinished && joint[0].guestFinished.sets===2 && joint[0].guestFinished.volumeKg===1600, 'séries da Mah guardadas por dona (2 séries, 1600 kg)');
+assert(!joint[0].hostFinished, 'Ramiro ainda não terminou');
+assert(db().users['mah@fitrpg.teste'].totalXp===mahXpBefore+90, 'Mah ganhou o XP da própria missão conjunta (+90)');
+assert(db().users['mah@fitrpg.teste'].workouts.length===4, 'a missão conjunta conta no histórico da Mah');
+// Ramiro treina os mesmos exercícios com os próprios dados (3 séries) e termina
+S.logout(); el('#email').value='ramiro@fitrpg.teste'; el('#password').value='fitrpg-ramiro-2026'; S.login();
+assert(S.jointUnseenResults().length===0, 'sem resultado pronto antes do segundo terminar');
+S.startJointMission(joint[0].id);
+S.addSet(0); S.addSet(0); S.addSet(0); S.toggleSetDone(0,0); S.closeModal(); S.toggleSetDone(0,1); S.closeModal(); S.toggleSetDone(0,2); S.closeModal();
+S.finishMission();
+assert(cache['#modalRoot'].innerHTML.includes('Resultado do treino conjunto'), 'quando os dois terminam, o segundo vê o comparativo na hora');
+assert(cache['#modalRoot'].innerHTML.includes('Volume total') && cache['#modalRoot'].innerHTML.includes('Por exercício'), 'comparativo tem totais e gráfico por exercício');
+joint=db().joint;
+assert(joint[0].status==='done' && joint[0].result, 'treino conjunto concluído com resultado salvo');
+assert(joint[0].result.totals.volume.host===2400 && joint[0].result.totals.volume.guest===1600, 'volume comparativo: Ramiro 2400 kg × Mah 1600 kg');
+assert(joint[0].result.totals.sets.host===3 && joint[0].result.totals.sets.guest===2, 'séries comparativas: 3 × 2');
+assert(joint[0].result.overall==='host' && joint[0].result.hostWins===4, 'Ramiro leva o destaque (4 métricas)');
+assert(joint[0].resultSeen.includes('ramiro@fitrpg.teste'), 'quem terminou por último já viu o resultado');
+assert(db().joint[0].sets['ramiro@fitrpg.teste'].length===3 && db().joint[0].sets['mah@fitrpg.teste'].length===2, 'séries de cada um guardadas separadas, por dono');
+S.closeModal();
+// Mah entra de novo: o resultado pronto aparece como notificação e fica no Histórico
+S.logout(); el('#email').value='mah@fitrpg.teste'; el('#password').value='fitrpg-mah-2026'; S.login();
+assert(cache['#modalRoot'].innerHTML.includes('Resultado do treino conjunto'), 'ao entrar, a Mah recebe o comparativo que ainda não tinha visto');
+S.closeModal();
+S.go('historico');
+assert(view().includes('Treinos conjuntos') && view().includes('Ver resultado'), 'Histórico guarda o treino conjunto com o resultado');
+S.showJointResult(joint[0].id);
+assert(cache['#modalRoot'].innerHTML.includes('Resultado do treino conjunto') && cache['#modalRoot'].innerHTML.includes('Por exercício'), 'o resultado reabre do Histórico com o mesmo gráfico');
+S.closeModal();
+// Recusa: Mah convida o Ramiro para outro treino e ele recusa — nada começa
+S.go('social');
+cache['#jointFriend']={value:'ramiro@fitrpg.teste'}; cache['#jointRoutine']={value:'Dia 1 — Alicerce'};
+S.createJoint();
+let joint2=db().joint.find(j=>j.status==='pending');
+assert(joint2 && joint2.guest==='ramiro@fitrpg.teste', 'segundo convite criado como pendente');
+S.logout(); el('#email').value='ramiro@fitrpg.teste'; el('#password').value='fitrpg-ramiro-2026'; S.login();
+S.respondJointInvite(joint2.id,false);
+assert(db().joint.find(j=>j.id===joint2.id).status==='declined', 'recusar marca o convite como recusado');
+S.logout(); el('#email').value='mah@fitrpg.teste'; el('#password').value='fitrpg-mah-2026'; S.login();
+S.go('social');
+assert(view().includes('Recusado'), 'quem convidou fica sabendo que foi recusado');
+S.dismissJoint(joint2.id);
+assert(db().joint.length===1, 'dispensar remove o convite recusado');
+console.log('ok - treino conjunto: convite pendente -> aceitar -> mesmos exercícios, dados individuais -> espera -> comparativo para os dois -> Histórico -> recusa avisada');
 
 // 6. Amizade mútua já semeada
 assert(db().friendships['mah@fitrpg.teste'].includes('ramiro@fitrpg.teste'), 'Mah vê Ramiro como amigo');

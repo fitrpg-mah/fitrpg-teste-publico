@@ -63,9 +63,17 @@ assert(view().includes('Descartar sem XP?'), 'descartar pede confirmação em li
 S.cancelDiscard();
 assert(view().includes('Descartar treino'), 'cancelar o descarte volta à missão');
 console.log('ok - missão no formato do protótipo (séries, descanso, concluir, descartar, gaveta)');
-// Social: ranking + conjunto
+// Social: ranking + conjunto (convite pendente -> aceitar/recusar -> comparativo)
 S.go('social');
-console.log('ok - social base');
+assert(view().includes('Convites de treino conjunto'), 'social: área de convites de treino conjunto');
+assert(view().includes('Treino conjunto'), 'social: treino conjunto');
+cache['#jointFriend']={value:'ramiro@fitrpg.teste'}; cache['#jointRoutine']={value:'Push'};
+S.createJoint();
+assert(S.jointPendingOutgoing().length===1, 'convite de treino conjunto criado como pendente');
+assert(view().includes('Aguardando aceite'), 'convite pendente mostra "Aguardando aceite"');
+S.go('historico');
+assert(view().includes('Treinos conjuntos'), 'histórico: seção de treinos conjuntos');
+console.log('ok - social base + convite de treino conjunto pendente');
 // Modais
 S.bossModal('desmotivacao'); assert(modal().includes('assets/boss-desmotivacao.webp') || modal().includes('boss-desmotivacao'), 'modal do boss com arte'); console.log('ok - modal do boss com arte real');
 S.closeModal();
