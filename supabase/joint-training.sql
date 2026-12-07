@@ -28,6 +28,12 @@ alter table public.joint_workouts
   add column if not exists result jsonb;
 alter table public.joint_workouts
   add column if not exists finished_at timestamptz;
+-- Convites antigos ('open', de antes do convite) viram sessões ativas.
+-- Estes UPDATEs precisam vir ANTES da constraint abaixo: o banco já tem
+-- linhas com status='open' e a constraint falharia nelas se fosse criada
+-- antes da conversão.
+update public.joint_workouts set status='active' where status='open';
+update public.joint_workouts set status='active' where status is null or status='';
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname='joint_workouts_status_check') then
@@ -36,10 +42,6 @@ begin
       check (status in ('pending','active','declined','done'));
   end if;
 end $$;
-
--- Convites antigos ('open', de antes do convite) viram sessões ativas.
-update public.joint_workouts set status='active' where status='open';
-update public.joint_workouts set status='active' where status is null or status='';
 
 -- 2. Séries do parceiro: leitura para os dois participantes do treino.
 -- Antes: "joint sets participants" (for all, só user_id = auth.uid()).
