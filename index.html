@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FitRPG — Teste público grátis</title>
+<meta name="description" content="FitRPG — um treino épico pra derrotar a desmotivação. Versão pública de teste, grátis.">
+<link rel="stylesheet" href="app.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="data.js"></script>
+</head>
+<body>
+<div id="app">
+  <div id="splash" class="splash">
+    <div style="font-size:56px">🛡️</div>
+    <div class="logo">FitRPG</div>
+    <p class="muted">um treino épico pra derrotar a desmotivação</p>
+    <p class="small muted">Versão pública de teste — grátis, sem cobrança real. PRO de teste liberado.</p>
+    <div class="card" style="text-align:left">
+      <h3>Entrar</h3>
+      <label class="small muted">E-mail</label><input id="email" type="email" placeholder="mah@fitrpg.teste">
+      <label class="small muted">Senha</label><input id="password" type="password" placeholder="••••••••">
+      <div class="row" style="margin-top:10px">
+        <button class="primary" onclick="login()">Entrar</button>
+        <button onclick="quickLogin('mah')">Entrar como Mah</button>
+        <button onclick="quickLogin('ramiro')">Entrar como Ramiro Jr</button>
+      </div>
+      <p class="small muted">Contas de teste (modo local): mah@fitrpg.teste / fitrpg-mah-2026 · ramiro@fitrpg.teste / fitrpg-ramiro-2026.<br>
+      Com Supabase configurado, crie as mesmas contas em Authentication e troque a senha lá. Nunca use senha real aqui.</p>
+      <p class="small muted" id="modeLine"></p>
+    </div>
+    <p class="small muted">Sem login Google/Apple nesta versão de teste. Login Google é um plug-in posterior (grátis, via Supabase). Sign in with Apple exige conta Apple Developer paga — fica para o lançamento.</p>
+  </div>
+
+  <div id="main" class="hidden">
+    <header class="row between">
+      <div><b class="cond" style="font-size:22px">FitRPG</b> <span class="pill">TESTE</span></div>
+      <div class="row"><button onclick="go('backpack')">🎒 Mochila</button><button onclick="go('settings')">⚙️</button></div>
+    </header>
+    <div id="view"></div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</div>
+<div id="modalRoot"></div>
+<script src="app.js"></script>
+</body>
+</html>
