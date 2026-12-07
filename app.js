@@ -185,7 +185,7 @@ function loadDB(){
 let db = MODE==='local' ? loadDB() : {users:{},friendships:{},joint:[],manualFriends:{},friendRequests:[]};
 if(!db.manualFriends) db.manualFriends={};
 function saveDB(){ if(MODE==='local') localStorage.setItem(LS_KEY,JSON.stringify(db)); }
-const state={user:null,tab:'home',mission:null,confirmDiscard:false,restTimer:null,restLeft:0,restTotal:0,restEndsAt:0,restPhase:'idle',restPaused:false,restDone:false,restShowSettings:false,restMsg:'',filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null,pendingIn:[],pendingOut:[]};
+const state={user:null,tab:'home',mission:null,missionFull:false,confirmDiscard:false,restTimer:null,restLeft:0,restTotal:0,restEndsAt:0,restPhase:'idle',restPaused:false,restDone:false,restShowSettings:false,restMsg:'',filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null,pendingIn:[],pendingOut:[]};
 
 // ---------- Auth ----------
 function quickLogin(who){ const a=D.TEST_ACCOUNTS.find(x=>x.email.startsWith(who)); $('#email').value=a.email; $('#password').value=a.password; login(); }
@@ -275,7 +275,7 @@ function enterApp(){ $('#splash').classList.add('hidden'); $('#main').classList.
 const TABS=[['home','Início','home'],['treino','Treino','sword'],['social','Social','users'],['painel','Painel','grid'],['historico','Histórico','scroll'],['avatar','Avatar','hero']];
 function renderTabs(){ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="${state.tab===id?'on':''}" onclick="go('${id}')">${ICONS[ic]||''}${id==='treino'&&state.mission?'<span class="dot"></span>':''}${id==='social'&&pendingIncoming().length?'<span class="dot"></span>':''}${l}</button>`).join(''); updateHeaderBadge(); }
 function goPanel(view){ state.panelView=view; go('painel'); }
-function go(tab){ state.tab=tab; renderTabs(); const v=$('#view');
+function go(tab){ state.tab=tab; renderTabs(); setMissionFullClass(); const v=$('#view');
   if(tab==='home') v.innerHTML=viewHome();
   if(tab==='treino') v.innerHTML=viewTreino();
   if(tab==='social') v.innerHTML=viewSocial();
@@ -287,6 +287,36 @@ function go(tab){ state.tab=tab; renderTabs(); const v=$('#view');
 }
 function showModal(html){ $('#modalRoot').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`; }
 function closeModal(){ clearInterval(state.restTimer); if(state.guideRaf) cancelAnimationFrame(state.guideRaf); $('#modalRoot').innerHTML=''; }
+// Missão em tela cheia: quando missionFull, o CSS esconde cabeçalho e abas
+// (body.mission-full) e a aba Treino mostra SÓ a missão. A flechinha volta
+// à lista normal sem descartar nada; o cartão "Continuar missão" retoma.
+function setMissionFullClass(){
+  try{ if(document.body && document.body.classList && document.body.classList.toggle) document.body.classList.toggle('mission-full', state.tab==='treino' && !!state.mission && !!state.missionFull); }catch(e){}
+}
+function scrollTop(){ try{ if(window.scrollTo) window.scrollTo(0,0); }catch(e){} }
+function resumeMission(){ if(!state.mission) return; state.missionFull=true; scrollTop(); go('treino'); }
+function exitMissionFull(){ state.missionFull=false; state.confirmDiscard=false; scrollTop(); go('treino'); }
+function openBackpackFromMission(){ state.missionFull=false; go('backpack'); }
+// Começar outra rotina com uma missão em andamento: só descartando a atual
+// primeiro (a Mah escolheu descartar com aviso, não bloquear em silêncio).
+function askReplaceMission(nextLabel,nextCall){
+  showModal(`<h3>Já há uma missão em andamento</h3><p class="muted">Você está no meio de “${esc(state.mission.routineName)}”. Para ${esc(nextLabel)}, precisa descartar a missão atual (sem XP).</p>
+  <div class="row"><button class="primary" onclick="closeModal();state.mission=null;state.confirmDiscard=false;state.missionFull=false;${nextCall}">Descartar e ${esc(nextLabel)}</button><button onclick="closeModal();resumeMission()">Voltar à missão em andamento</button></div>`);
+}
+function resumeCardHTML(){
+  const m=state.mission;
+  const total=m.exercises.reduce((a,ex)=>a+ex.sets.length,0);
+  const done=m.exercises.reduce((a,ex)=>a+ex.sets.filter(s=>s.done).length,0);
+  const pct=total?Math.round(done/total*100):0;
+  return `<div class="card resumeCard"><p class="small" style="color:var(--sage);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:0">Missão em andamento</p>
+  <h3 style="margin:4px 0">${esc(m.routineName)}</h3>
+  <p class="muted small" style="margin:0">${done} de ${total} séries concluídas · toque para voltar ao treino — nada será perdido</p>
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  <button class="primary" style="width:100%;margin-top:10px" onclick="resumeMission()">▶ Continuar missão</button></div>`;
+}
+function missionFullView(){
+  return `<div class="missionFull"><div class="missionTop"><button class="backArrow" onclick="exitMissionFull()" aria-label="Voltar para a tela de treino">${ic('chevL',20)}<span>Treino</span></button></div>${missionView()}</div>`;
+}
 
 // ---------- Boss ----------
 function bossImg(b,cls){ return `<img src="assets/boss-${b.img||b.id}.webp" alt="${esc(b.name)}" class="${cls||''}" loading="lazy">`; }
@@ -408,6 +438,7 @@ function missionPopup(){
   if(freeLimitReached()){ limitModal(); return; }
   const u=state.user;
   showModal(`<h3>Como você quer começar?</h3><p class="muted">Use uma build salva para começar já montada, ou monte um treino novo do zero.</p>
+  ${state.mission?`<div class="exRow" onclick="closeModal();resumeMission()" style="cursor:pointer"><span><b>▶ Continuar: ${esc(state.mission.routineName)}</b><br><span class="muted small">Missão em andamento — volta de onde parou, sem perder as séries.</span></span><span class="gold">›</span></div>`:''}
   <p class="small"><b>Começar de uma build de batalha</b></p>
   ${u.routines.length?u.routines.map((r,i)=>`<div class="exRow" onclick="closeModal();startMission(${i})" style="cursor:pointer"><span><b>${esc(r.name)}</b><br><span class="muted small">${r.exercises.length} exercícios · ${r.exercises.reduce((a,e)=>a+(e.sets||3),0)} séries no total</span></span><span class="gold">›</span></div>`).join(''):'<p class="muted small">Sem builds salvas ainda. Comece um treino novo ou crie uma build na aba Treino.</p>'}
   <p class="small"><b>Ou comece do zero</b></p>
@@ -418,16 +449,18 @@ function startMissionByName(name){ const i=state.user.routines.findIndex(r=>r.na
 // ---------- Treino / missão ----------
 function viewTreino(){
   const u=state.user;
+  // Missão em andamento em tela cheia: toma conta da aba Treino — só o
+  // treino escolhido, sem a lista de builds nem a busca atrás dele.
+  if(state.mission && state.missionFull) return missionFullView();
   const arrow=state.openRoutines?'⌄':'›';
-  return `<div class="card"><div class="row between" onclick="state.openRoutines=!state.openRoutines;go('treino')" style="cursor:pointer"><h3>Builds de batalha</h3><span class="gold" style="font-size:20px">${arrow}</span></div>
+  return `${state.mission?resumeCardHTML():''}<div class="card"><div class="row between" onclick="state.openRoutines=!state.openRoutines;go('treino')" style="cursor:pointer"><h3>Builds de batalha</h3><span class="gold" style="font-size:20px">${arrow}</span></div>
   <p class="small muted">Toque no nome para começar a missão. A flecha expande os exercícios.</p>
   ${state.openRoutines?u.routines.map((r,i)=>`<div class="exRow"><span onclick="confirmStart(${i})" style="cursor:pointer"><b>${esc(r.name)}</b><br><span class="muted small">${r.exercises.map(e=>esc((exById(e.id)||{}).name||e.id)).join(' · ')}</span><br><span class="muted small">${r.exercises.reduce((a,e)=>a+(e.sets||3),0)} séries no total</span></span><span><button onclick="confirmStart(${i})">Começar</button> <button onclick="editRoutine(${i})">Editar</button></span></div>`).join(''):'<p class="muted">Nenhuma rotina ainda. Crie sua primeira build — por exemplo, “Treino A” com os exercícios que você já faz.</p>'}
   ${!isPro()&&u.routines.length>=4?'<p class="small gold">Plano grátis: até 4 builds salvas. O PRO libera builds ilimitadas.</p><button onclick="state.panelView=\'pro\';go(\'painel\')">Ver planos PRO</button>':''}
   <div class="row"><button onclick="newRoutine()">+ Nova build</button><button onclick="aiTrainer()">${ic('sparkles',16)} Treinador IA (teste)</button></div></div>
   <div class="card"><button class="primary" style="width:100%" onclick="newCustomMission()">+ Criar novo treino</button><p class="small muted">Ao concluir, este treino fica salvo no histórico — mas não entra nas builds de batalha.</p></div>
   <div class="card"><h3>Buscar exercício</h3><div class="searchBox">${ic('search',18)}<input placeholder="Buscar exercício pelo nome…" oninput="searchEx(this.value)"></div><div id="exList">${exerciseList('')}</div>
-  <p class="small muted"><button class="linkBtn" onclick="toggleCreateEx('treino')">+ Criar exercício por nome</button> — exercícios criados por você não têm guia de execução.</p><div id="cexBox-treino"></div></div>
-  <div id="missionBox">${state.mission?missionView():''}</div>`;
+  <p class="small muted"><button class="linkBtn" onclick="toggleCreateEx('treino')">+ Criar exercício por nome</button> — exercícios criados por você não têm guia de execução.</p><div id="cexBox-treino"></div></div>`;
 }
 // A lista fica escondida até a busca: sem consulta, nenhuma linha (protótipo).
 function exerciseList(q){
@@ -446,11 +479,14 @@ function confirmStart(i){ const r=state.user.routines[i];
 }
 function startMission(i){
   if(freeLimitReached()){ limitModal(); return; }
-  const r=state.user.routines[i]; state.mission={routineName:r.name,exercises:r.exercises.map(e=>({id:e.id,sets:[],defSets:e.sets||3,defReps:e.reps||10,defWeight:e.weight||0})),day:(new Date().getDay()+6)%7+1}; go('treino');
+  const r=state.user.routines[i];
+  if(state.mission){ askReplaceMission('começar “'+r.name+'”','startMission('+i+')'); return; }
+  state.mission={routineName:r.name,exercises:r.exercises.map(e=>({id:e.id,sets:[],defSets:e.sets||3,defReps:e.reps||10,defWeight:e.weight||0})),day:(new Date().getDay()+6)%7+1}; state.missionFull=true; scrollTop(); go('treino');
 }
 function newCustomMission(){
   if(freeLimitReached()){ limitModal(); return; }
-  state.mission={routineName:'Missão de '+['segunda','terça','quarta','quinta','sexta','sábado','domingo'][(new Date().getDay()+6)%7],exercises:[],day:(new Date().getDay()+6)%7+1,custom:true}; go('treino');
+  if(state.mission){ askReplaceMission('começar um treino novo','newCustomMission()'); return; }
+  state.mission={routineName:'Missão de '+['segunda','terça','quarta','quinta','sexta','sábado','domingo'][(new Date().getDay()+6)%7],exercises:[],day:(new Date().getDay()+6)%7+1,custom:true}; state.missionFull=true; scrollTop(); go('treino');
 }
 function newRoutine(){
   if(!isPro() && state.user.routines.length>=4){ alert('Limite grátis: 4 rotinas. Ative o PRO de teste em Painel > PRO.'); return; }
@@ -475,7 +511,7 @@ function submitCreateEx(ctx){
   go('treino');
 }
 function createCustomExercise(){ toggleCreateEx('treino'); }
-function addToMission(id){ if(!state.mission){ state.mission={routineName:'Novo treino personalizado',exercises:[],day:1,custom:true}; } state.mission.exercises.push({id:id,sets:[],defSets:3,defReps:10,defWeight:20}); go('treino'); }
+function addToMission(id){ if(!state.mission){ state.mission={routineName:'Novo treino personalizado',exercises:[],day:1,custom:true}; } state.mission.exercises.push({id:id,sets:[],defSets:3,defReps:10,defWeight:20}); state.missionFull=true; go('treino'); }
 function missionView(){
   const m=state.mission;
   const total=m.exercises.reduce((a,ex)=>a+ex.sets.length,0);
@@ -486,7 +522,7 @@ function missionView(){
   <h2 style="font-family:Oswald;font-size:28px;text-transform:uppercase;margin:4px 0">${esc(m.routineName)}</h2>
   <p class="muted small" style="margin-top:0">${done} de ${total} séries concluídas · cada série feita vale XP</p>
   <button class="restBtn" onclick="openRest(false)">${ic('timer',20)}<span><b>Descanso</b> <span class="muted">· padrão ${fmtRestDur(state.user.restSeconds||90)}</span></span><span style="margin-left:auto;color:var(--muted)">${ic('chevR',16)}</span></button>
-  <button class="backpackWide" onclick="go('backpack')">${ic('backpack',20)} Abrir mochila${ready?` <span class="pill">${ready}</span>`:''}</button>
+  <button class="backpackWide" onclick="openBackpackFromMission()">${ic('backpack',20)} Abrir mochila${ready?` <span class="pill">${ready}</span>`:''}</button>
   ${m.exercises.map((ex,ei)=>{ const e=exById(ex.id);
     return `<section style="margin-top:16px"><div class="row between"><h3 style="margin:0"><button class="exNameBtn" onclick="guideModal('${e.id}')">${esc(e.name)}</button></h3><span class="small muted">${esc(e.muscle)} · <button class="linkBtn" onclick="guideModal('${e.id}')">Ver execução</button></span></div>
     ${ex.sets.map((s,si)=>setRowHTML(ei,si,s,e)).join('')}
@@ -552,7 +588,7 @@ function toggleSetDone(ei,si){
 function removeSet(ei,si){ const ex=state.mission.exercises[ei]; if(si==null){ ex.sets.pop(); } else { ex.sets.splice(si,1); } go('treino'); }
 function askDiscard(){ state.confirmDiscard=true; go('treino'); }
 function cancelDiscard(){ state.confirmDiscard=false; go('treino'); }
-function discardMission(){ state.mission=null; state.confirmDiscard=false; closeModal(); go('treino'); }
+function discardMission(){ state.mission=null; state.missionFull=false; state.confirmDiscard=false; closeModal(); go('treino'); }
 function missionSearchEx(q){
   const el=$('#missionExList'); if(!el) return;
   q=(q||'').trim();
@@ -700,7 +736,7 @@ function finishMission(){
   if(weekDays>=3 && !u.lootClaims.includes(wk+'-days')){ const it=chapterLoot(u,'days',wk); lootMsg+='<br>Loot (3 dias na semana): '+esc(it.name); }
   if(defeated){ defeatBoss(u,b); lootMsg+='<br><b>'+t('bossDown')+'</b> '+esc(b.name)+' — loot: '+esc(b.loot); }
   checkAchievements(u);
-  saveDB(); state.mission=null; closeModal();
+  saveDB(); state.mission=null; state.missionFull=false; closeModal(); go('treino'); // volta à lista normal atrás do modal de resultado
   if(MODE==='supabase' && state.user.supabaseId){ supabaseInsert('workouts',{owner:state.user.supabaseId,routine_name:m.routineName,xp:xp,volume_kg:vol,cardio_min:cardioMin,cardio_km:cardioKm,sets:doneExercises,boss_damage:dmg,boss_defeated:defeated}); if(defeated) supabaseInsert('boss_defeats',{owner:state.user.supabaseId,boss_id:b.id,chapter:u.chapter,cycle:u.cycle}); syncProfileToSupabase(); }
   showModal(`<h3>${t('missionDone')}</h3><p style="font-size:34px;text-align:center" class="sage"><b>+${xp} XP</b></p>
   ${boostPct>0?`<p class="small gold" style="text-align:center">Impulso de loot (+${boostPct}%): +${boostBonus} XP extras</p>`:''}

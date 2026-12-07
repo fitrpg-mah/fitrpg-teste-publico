@@ -89,6 +89,16 @@ details.collapse summary::after{content:" ▾";color:var(--gold)}
 .drawerPreview{display:grid;place-items:center;border:1px solid var(--gold);border-radius:12px;background:var(--card2);padding:10px}
 .drawerPreview canvas{width:150px;height:204px}
 .drawerLocked{display:flex;width:100%;align-items:center;justify-content:center;gap:6px;border-radius:10px;padding:10px 14px;min-height:36px;background:var(--card2);color:var(--muted);font-weight:700}
+/* Missão em tela cheia (pedido da Mah): toma conta da tela de Treino até
+   concluir ou descartar — cabeçalho e abas somem, só fica o treino escolhido */
+body.mission-full #main header,body.mission-full #tabs{display:none}
+body.mission-full #app{padding-bottom:12px}
+.missionFull{min-height:calc(100dvh - 24px)}
+.missionTop{display:flex;align-items:center;margin:2px 0 6px}
+.backArrow{display:inline-flex;align-items:center;gap:2px;background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:8px 14px 8px 8px;font-weight:700}
+.backArrow svg{width:20px;height:20px;color:var(--gold);flex:none}
+.resumeCard{border-color:var(--gold);background:var(--gold-dim)}
+.resumeCard .bar{margin:8px 0}
 /* Missão (protótipo Workout.tsx): linhas de série, botão fino de descanso */
 .setRow{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin:6px 0;background:var(--card)}
 .setRow.done{background:var(--sage-dim);border-color:var(--sage)}
