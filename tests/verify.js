@@ -147,4 +147,17 @@ ok('seed.sql cria a Mah como feiticeiro', /mah@fitrpg\.teste', 'Mah', 'feminina'
 ok('app.js não tem mais o formulário manual de amigo com números', !/showFriendForm|saveFriend/.test(appSrc));
 ok('app.js tem o fluxo de pedido por código', /sendFriendRequest|respondFriendRequest|pendingIncoming/.test(appSrc));
 
+// Missão em tela cheia (2026-12-07): abre ao iniciar, flechinha volta à
+// lista sem descartar, retomar mostra só o treino; trocar de rotina pede
+// descarte primeiro; concluir/descartar encerram a tela cheia.
+const missionCss=fs.readFileSync(path.join(__dirname,'..','app.css'),'utf8');
+ok('CSS esconde cabeçalho e abas na missão em tela cheia', /body\.mission-full #main header,body\.mission-full #tabs\{display:none\}/.test(missionCss));
+ok('CSS tem a flechinha de voltar e o cartão de retomar', missionCss.includes('.backArrow') && missionCss.includes('.resumeCard'));
+ok('app.js abre a missão em tela cheia ao iniciar', /state\.missionFull=true; scrollTop\(\); go\('treino'\)/.test(appSrc));
+ok('app.js tem voltar (flechinha) e retomar sem descartar', /function exitMissionFull\(\)\{ state\.missionFull=false;/.test(appSrc) && /function resumeMission\(\)\{ if\(!state\.mission\) return; state\.missionFull=true;/.test(appSrc));
+ok('app.js pede para descartar antes de trocar de rotina com missão em andamento', /askReplaceMission/.test(appSrc) && /Já há uma missão em andamento/.test(appSrc));
+ok('concluir e descartar encerram a tela cheia', /state\.mission=null; state\.missionFull=false; closeModal\(\);/.test(appSrc) && /function discardMission\(\)\{ state\.mission=null; state\.missionFull=false;/.test(appSrc));
+ok('abrir a mochila na missão sai da tela cheia (retomar depois pelo cartão)', /function openBackpackFromMission\(\)\{ state\.missionFull=false; go\('backpack'\); \}/.test(appSrc));
+ok('a tela cheia mostra só a missão, sem a lista de builds atrás', /if\(state\.mission && state\.missionFull\) return missionFullView\(\);/.test(appSrc) && /state\.mission\?resumeCardHTML\(\):''/.test(appSrc));
+
 console.log(`\n${pass} verificações passaram.`);

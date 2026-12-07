@@ -44,6 +44,14 @@ assert(view().includes('Adicionar exercício ao treino'), 'missão: adicionar ex
 assert(view().includes('Concluir missão'), 'missão: botão Concluir missão');
 assert(view().includes('Descartar treino'), 'missão: botão Descartar treino');
 assert(view().includes('Marque pelo menos uma série'), 'missão: concluir bloqueado sem série feita');
+// Tela cheia: abre ao iniciar, flechinha volta à lista sem perder, retomar
+// mostra só o treino escolhido
+assert(view().includes('missionFull') && view().includes('backArrow'), 'missão em tela cheia com a flechinha de voltar');
+assert(!view().includes('Builds de batalha'), 'tela cheia sem a lista de builds atrás');
+S.exitMissionFull();
+assert(view().includes('Continuar missão') && view().includes('Builds de batalha'), 'flechinha volta à lista com o cartão de retomar');
+S.resumeMission();
+assert(view().includes('missionFull') && !view().includes('Builds de batalha'), 'retomar volta à tela cheia com só o treino');
 S.toggleSetDone(0,0);
 assert(modal().includes('Descanso') && modal().includes('+30s') && modal().includes('Pausar'), 'marcar série abre o pop-up de descanso');
 S.closeModal();

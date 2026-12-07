@@ -194,6 +194,37 @@ assert(view().includes('Buscar código'), 'adicionar amigo é só por código');
 assert(!view().includes('showFriendForm') && !view().includes('+ Adicionar amigo'), 'sem formulário manual de amigo com números');
 console.log('ok - traje equipa/desequipa e muda o avatar; filtros da loja resetam; ícones nas telas; Social só por código');
 
+// 11. Missão em tela cheia (2026-12-07): abre em tela cheia ao iniciar,
+// flechinha volta à lista sem perder a missão, retomar mostra só o treino.
+S.go('treino');
+assert(!view().includes('missionFull'), 'sem missão, o treino mostra a lista normal');
+S.startMission(0);
+assert(st().missionFull===true, 'iniciar a missão abre em tela cheia');
+assert(view().includes('missionFull') && view().includes('backArrow'), 'tela cheia com a flechinha de voltar');
+assert(view().includes('Push'), 'tela cheia mostra o treino escolhido (Push)');
+assert(!view().includes('Builds de batalha'), 'tela cheia não mostra a lista de builds atrás');
+assert(!view().includes('<h3>Buscar exercício</h3>'), 'tela cheia não mostra a busca da lista');
+S.addSet(0);
+assert(st().mission.exercises[0].sets.length===1, 'série adicionada na missão em tela cheia');
+S.exitMissionFull();
+assert(st().missionFull===false && st().mission, 'a flechinha volta à lista sem descartar a missão');
+assert(view().includes('Continuar missão') && view().includes('Builds de batalha'), 'a lista mostra o cartão "Continuar missão"');
+assert(st().mission.exercises[0].sets.length===1, 'a série continua lá após voltar à lista');
+S.resumeMission();
+assert(st().missionFull===true, 'retomar volta à tela cheia');
+assert(view().includes('missionFull') && !view().includes('Builds de batalha'), 'retomar mostra SÓ o treino escolhido');
+assert(st().mission.exercises[0].sets.length===1, 'retomar preserva as séries');
+// Começar outra rotina com uma missão em andamento pede para descartar antes
+S.startMission(1);
+assert(cache['#modalRoot'].innerHTML.includes('Já há uma missão em andamento'), 'outra rotina pede para descartar a atual primeiro');
+assert(st().mission.routineName!=='Dia 1 — Alicerce', 'a missão atual não foi trocada sem confirmação');
+S.closeModal(); S.resumeMission();
+// Descartar encerra a tela cheia; concluir também (finishMission zera missionFull)
+S.askDiscard(); S.discardMission();
+assert(!st().mission && !st().missionFull, 'descartar encerra a missão e a tela cheia');
+assert(view().includes('Builds de batalha') && !view().includes('Continuar missão'), 'após descartar, o treino volta à lista normal');
+console.log('ok - missão em tela cheia: iniciar, flechinha, retomar, troca pede descarte, descartar encerra');
+
 // O fluxo de pedido usa funções async; promises criadas no contexto vm só
 // resolvem no próximo tick do event loop — por isso o teste roda DENTRO do
 // sandbox (await no mesmo realm) e o processo espera um sinal de conclusão.
