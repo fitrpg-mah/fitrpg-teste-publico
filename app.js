@@ -55,7 +55,7 @@ function medalName(id){
 }
 function freeLimitReached(){ return !isPro() && state.user.workouts.some(w=>w.date===new Date().toISOString().slice(0,10)); }
 function limitModal(){
-  showModal(`<h3>👑 Limite diário atingido</h3><p>Plano grátis: 1 missão por dia — a de hoje já foi. Volte amanhã ou libere tudo com o PRO.</p><div class="row"><button class="goldBtn" onclick="closeModal();state.panelView='pro';go('painel')">Quero missões ilimitadas</button><button onclick="closeModal()">Voltar</button></div>`);
+  showModal(`<h3>${ic('crown',20)} Limite diário atingido</h3><p>Plano grátis: 1 missão por dia — a de hoje já foi. Volte amanhã ou libere tudo com o PRO.</p><div class="row"><button class="goldBtn" onclick="closeModal();state.panelView='pro';go('painel')">Quero missões ilimitadas</button><button onclick="closeModal()">Voltar</button></div>`);
 }
 const ICONS={
  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
@@ -79,7 +79,19 @@ const ICONS={
  coin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M15 9.5c-.7-1-1.8-1.5-3-1.5-1.9 0-3 1-3 2.3 0 3 6 1.4 6 4.4 0 1.3-1.2 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/></svg>',
  skull:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6V20a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-3c2-1 3.5-3 3.5-6a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/></svg>',
  timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+ lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+ search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+ trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+ chevR:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+ star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg>',
+ skip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l9 7-9 7z"/><path d="M19 5v14"/></svg>',
 };
+// Ícone em linha com tamanho fixo (estilo Lucide do protótipo, nunca emoji).
+function ic(n,s){ const svg=ICONS[n]||''; return svg.replace('<svg ', '<svg width="'+(s||16)+'" height="'+(s||16)+'" '); }
+// Cor da raridade do loot (mesma do protótipo, game.ts RARITY_COLOR).
+const RARITY_COLOR={comum:'#a39c8d',raro:'#7fb069',epico:'#c9a86a',lendario:'#d06a4a'};
 function applyTheme(){ const th=state.user?state.user.theme:'dark'; let eff=th; if(th==='system'){ try{ eff=window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'; }catch(e){ eff='dark'; } } document.documentElement.dataset.theme=eff; }
 if(window.matchMedia){ try{ window.matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{ if(state.user && state.user.theme==='system') applyTheme(); }); }catch(e){} }
 function bossPool(){ return state.user && isPro() ? D.BOSSES : D.BOSSES.filter(b=>!b.pro); }
@@ -98,15 +110,33 @@ function defaultAvatarFor(acc){
 function seedRoutines(){
   return D.ROUTINES_SEED.map(r=>({name:r.name, exercises:r.exercises.map(e=>({id:e.exerciseId, sets:e.sets||3, reps:e.reps||10, weight:e.weightKg||0}))}));
 }
+// TEST-ONLY: as duas contas de teste são totalmente desbloqueadas para
+// testar tudo — nível máximo (20, 8282 XP), 5000 moedas, PRO vitalício e
+// todos os equipamentos/lendárias. Vale SÓ para mah@fitrpg.teste e
+// ramiro@fitrpg.teste: nenhum outro e-mail é desbloqueado e as regras
+// grátis/PRO de usuários reais não mudam. O SQL equivalente vive em
+// supabase/unlock-test-accounts.sql (não é executado aqui).
+const TEST_EMAILS=['mah@fitrpg.teste','ramiro@fitrpg.teste'];
+const TEST_MAX_XP=8282; // XP do nível 20 no protótipo: round(100*19^1.5)
+function isTestAccount(email){ return TEST_EMAILS.includes((email||'').toLowerCase()); }
+function applyTestUnlock(u){
+  if(!u || !isTestAccount(u.email)) return u;
+  u.level=20; u.totalXp=TEST_MAX_XP; u.coins=5000; u.plan='pro_lifetime'; u.proTest=true;
+  u.achievements=D.LEGENDARY_ACHIEVEMENTS.map(a=>a.id);
+  if(!u.avatar) u.avatar={};
+  u.avatar.owned=D.EQUIPMENT.map(e=>e.id);
+  return u;
+}
 function defaultProfile(acc){
-  return {email:acc.email,name:acc.name,heroName:acc.heroName,base:acc.base,classId:acc.cls,code:acc.code,
+  const p={email:acc.email,name:acc.name,heroName:acc.heroName,base:acc.base,classId:acc.cls,code:acc.code,
     level:1,totalXp:0,coins:0,streak:0,plan:'pro_lifetime',proTest:true,chapter:1,cycle:1,
     bossId:'desmotivacao',bossHp:300,lang:'pt-BR',units:'metric',theme:'dark',restSeconds:90,
-    avatar:defaultAvatarFor(acc),
+    avatar:AV.normalizeAvatar(defaultAvatarFor(acc)),
     equipped:{},owned:[],loot:[],medals:[],showcase:[],achievements:[],workouts:[],routines:seedRoutines(),measurements:[],bossDefeats:[],customExercises:[{id:'custom-meio-terra',name:'Meio terra',muscle:'Costas'},{id:'custom-ble',name:'Ble',muscle:'Aquecimento'}],records:{},lootClaims:[],pendingXpBoost:0,bossDamageTotal:0};
+  return applyTestUnlock(p);
 }
 function loadDB(){
-  try{ const raw=localStorage.getItem(LS_KEY); if(raw) return JSON.parse(raw); }catch(e){}
+  try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const parsed=JSON.parse(raw); Object.values(parsed.users||{}).forEach(u=>{ if(u && u.avatar) u.avatar=AV.normalizeAvatar(u.avatar); applyTestUnlock(u); }); return parsed; } }catch(e){}
   const db={users:{},friendships:{},joint:[],manualFriends:{}};
   D.TEST_ACCOUNTS.forEach(a=>{ db.users[a.email]=defaultProfile(a); });
   db.friendships['mah@fitrpg.teste']=['ramiro@fitrpg.teste'];
@@ -116,7 +146,7 @@ function loadDB(){
 let db = MODE==='local' ? loadDB() : {users:{},friendships:{},joint:[],manualFriends:{}};
 if(!db.manualFriends) db.manualFriends={};
 function saveDB(){ if(MODE==='local') localStorage.setItem(LS_KEY,JSON.stringify(db)); }
-const state={user:null,tab:'home',mission:null,restTimer:null,restLeft:0,restPaused:false,restDone:false,filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null};
+const state={user:null,tab:'home',mission:null,confirmDiscard:false,restTimer:null,restLeft:0,restTotal:0,restEndsAt:0,restPhase:'idle',restPaused:false,restDone:false,restShowSettings:false,restMsg:'',filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null};
 
 // ---------- Auth ----------
 function quickLogin(who){ const a=D.TEST_ACCOUNTS.find(x=>x.email.startsWith(who)); $('#email').value=a.email; $('#password').value=a.password; login(); }
@@ -134,12 +164,13 @@ async function login(){
   const acc=D.TEST_ACCOUNTS.find(a=>a.email===email);
   if(!acc || acc.password!==pw){ alert('E-mail ou senha inválidos. Use as contas de teste da tela de login.'); return; }
   sessionStorage.setItem(SES_KEY,email);
-  state.user=db.users[email]; enterApp();
+  state.user=applyTestUnlock(db.users[email]); if(state.user.avatar) state.user.avatar=AV.normalizeAvatar(state.user.avatar); saveDB(); enterApp();
 }
 function mapSupabaseProfile(p){
   const base=defaultProfile({email:p.email,name:p.hero_name,heroName:p.hero_name,base:p.base,cls:p.class_id,code:p.code});
   const av=AV.migrateAvatar(p.avatar||{}, p.class_id);
-  return Object.assign(base,{heroName:p.hero_name,name:p.hero_name,base:p.base,classId:p.class_id,code:p.code,level:p.level,totalXp:p.total_xp,coins:p.coins,streak:p.streak,plan:p.plan,proTest:p.pro_test,chapter:p.chapter,cycle:p.cycle,bossId:p.boss_id,bossHp:p.boss_hp,avatar:av,supabaseId:p.id});
+  const u=Object.assign(base,{heroName:p.hero_name,name:p.hero_name,base:p.base,classId:p.class_id,code:p.code,level:p.level,totalXp:p.total_xp,coins:p.coins,streak:p.streak,plan:p.plan,proTest:p.pro_test,chapter:p.chapter,cycle:p.cycle,bossId:p.boss_id,bossHp:p.boss_hp,avatar:av,supabaseId:p.id});
+  return applyTestUnlock(u); // TEST-ONLY: só mah@fitrpg.teste e ramiro@fitrpg.teste
 }
 function logout(){ sessionStorage.removeItem(SES_KEY); state.user=null; location.reload(); }
 
@@ -268,7 +299,7 @@ function viewHome(){
   <span class="sage"><b>Nível ${lv.level}</b></span> · <span>${lv.into} / ${lv.need} XP</span></div></div>
   <div class="bar" style="margin-top:8px"><i style="width:${lv.need?Math.min(100,lv.into/lv.need*100):100}%"></i></div>
   <p class="small muted">${u.totalXp} XP no total · faltam ${lv.need-lv.into} XP para o nível ${lv.level+1}</p>
-  <div class="row"><span class="pill">🪙 ${u.coins} moedas</span><span class="pill sage">🔥 Ofensiva: ${u.streak} dia(s)</span><button onclick="go('avatar')">Personalizar</button></div>
+  <div class="row"><span class="pill">${ic('coin',14)} ${u.coins} moedas</span><span class="pill sage">${ic('flame',14)} Ofensiva: ${u.streak} dia(s)</span><button onclick="go('avatar')">Personalizar</button></div>
   <div class="statGrid">
     <button onclick="go('historico')">${ICONS.sword}<b>${u.workouts.length}</b>Missões feitas</button>
     <button onclick="state.panelView='stats';state.graphFilter='muscle';go('painel')">${ICONS.dumbbell}<b>${fmtKg(volTotal)}</b>Volume total</button>
@@ -297,7 +328,7 @@ function viewHome(){
   <p class="small muted">Toque num dia para abrir o calendário.</p></div>
   <div class="card"><b>Missões da semana</b><div class="carousel">${quests.map(q=>`<div class="missionCard"><b>${esc(q.name)}</b><br><span class="small muted">${esc(q.desc)}</span><br><span class="small">${q.cur}/${q.tot}${q.unit}</span><div class="bar"><i style="width:${Math.round(q.cur/q.tot*100)}%"></i></div>${q.done?'<span class="pill sage">Feita</span>':''}</div>`).join('')}</div><p class="small muted">Deslize para o lado para ver todas.</p></div>
   <details class="collapse"><summary>Últimas batalhas</summary>${u.workouts.slice(-3).reverse().map(w=>`<div class="exRow"><span>${esc(w.routineName||'Treino')}</span><span>+${w.xp} XP · ${fmtKg(w.volumeKg||0)}</span></div>`).join('')||'<p class="muted">Nenhuma missão ainda.</p>'}</details>
-  ${u.showcase&&u.showcase.length?`<div class="card"><b>Vitrine de medalhas</b><div class="medalRow">${u.showcase.map(id=>`<span class="medalChip">🏅 ${esc(medalName(id))}</span>`).join('')}</div></div>`:''}
+  ${u.showcase&&u.showcase.length?`<div class="card"><b>Vitrine de medalhas</b><div class="medalRow">${u.showcase.map(id=>`<span class="medalChip">${ic('trophy',13)} ${esc(medalName(id))}</span>`).join('')}</div></div>`:''}
   ${!isPro()?`<div class="adBox"><p class="small muted">Publicidade</p><p><b>FitRPG PRO:</b> missões ilimitadas, personal trainer de IA e zero anúncios.</p><button onclick="state.panelView='pro';go('painel')">Conhecer o PRO</button></div>`:''}`;
 }
 function toggleLootDetail(id){ const el=document.getElementById('loot-'+id); if(el) el.classList.toggle('hidden'); }
@@ -320,15 +351,18 @@ function viewTreino(){
   <p class="small muted">Toque no nome para começar a missão. A flecha expande os exercícios.</p>
   ${state.openRoutines?u.routines.map((r,i)=>`<div class="exRow"><span onclick="confirmStart(${i})" style="cursor:pointer"><b>${esc(r.name)}</b><br><span class="muted small">${r.exercises.map(e=>esc((exById(e.id)||{}).name||e.id)).join(' · ')}</span><br><span class="muted small">${r.exercises.reduce((a,e)=>a+(e.sets||3),0)} séries no total</span></span><span><button onclick="confirmStart(${i})">Começar</button> <button onclick="editRoutine(${i})">Editar</button></span></div>`).join(''):'<p class="muted">Nenhuma rotina ainda. Crie sua primeira build — por exemplo, “Treino A” com os exercícios que você já faz.</p>'}
   ${!isPro()&&u.routines.length>=4?'<p class="small gold">Plano grátis: até 4 builds salvas. O PRO libera builds ilimitadas.</p><button onclick="state.panelView=\'pro\';go(\'painel\')">Ver planos PRO</button>':''}
-  <div class="row"><button onclick="newRoutine()">+ Nova build</button><button onclick="aiTrainer()">🤖 Treinador IA (teste)</button></div></div>
+  <div class="row"><button onclick="newRoutine()">+ Nova build</button><button onclick="aiTrainer()">${ic('sparkles',16)} Treinador IA (teste)</button></div></div>
   <div class="card"><button class="primary" style="width:100%" onclick="newCustomMission()">+ Criar novo treino</button><p class="small muted">Ao concluir, este treino fica salvo no histórico — mas não entra nas builds de batalha.</p></div>
-  <div class="card"><h3>Buscar exercício</h3><input placeholder="Buscar por nome…" oninput="searchEx(this.value)"><div id="exList">${exerciseList('')}</div>
-  <p class="small muted"><button onclick="createCustomExercise()">+ Criar exercício por nome</button> — exercícios criados por você não têm guia de execução.</p></div>
+  <div class="card"><h3>Buscar exercício</h3><div class="searchBox">${ic('search',18)}<input placeholder="Buscar exercício pelo nome…" oninput="searchEx(this.value)"></div><div id="exList">${exerciseList('')}</div>
+  <p class="small muted"><button class="linkBtn" onclick="toggleCreateEx('treino')">+ Criar exercício por nome</button> — exercícios criados por você não têm guia de execução.</p><div id="cexBox-treino"></div></div>
   <div id="missionBox">${state.mission?missionView():''}</div>`;
 }
+// A lista fica escondida até a busca: sem consulta, nenhuma linha (protótipo).
 function exerciseList(q){
+  q=(q||'').trim();
+  if(!q) return `<p class="small muted">Digite para buscar — ${D.EXERCISES.length} exercícios no catálogo, sem rolar a lista.</p>`;
   const list=D.EXERCISES.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())).slice(0,20);
-  return list.map(e=>`<div class="exRow"><span onclick="guideModal('${e.id}')" style="cursor:pointer"><b>${esc(e.name)}</b><br><span class="muted small">${e.muscle} · ${e.level||''} · ${e.equip||'Peso do corpo'}</span></span><button onclick="addToMission('${e.id}')">+ Adicionar</button></div>`).join('')||'<p class="muted">Nenhum exercício encontrado.</p>';
+  return list.map(e=>`<div class="exRow"><span onclick="guideModal('${e.id}')" style="cursor:pointer"><b>${esc(e.name)}</b><br><span class="muted small">${e.muscle} · ${e.level||''} · ${e.equip||'Peso do corpo'}</span></span><button onclick="addToMission('${e.id}')">+ Adicionar</button></div>`).join('')||'<p class="muted">Nenhum exercício com esse nome. Você pode criar um novo logo abaixo.</p>';
 }
 function searchEx(q){ const el=$('#exList'); if(el) el.innerHTML=exerciseList(q); }
 function confirmStart(i){ const r=state.user.routines[i];
@@ -351,52 +385,200 @@ function newRoutine(){
   state.editingRoutine={name:'',exercises:[]}; state.editingRoutineIdx=-1;
   routineEditorModal(-1);
 }
-function createCustomExercise(){
-  const name=prompt('Nome do exercício:',''); if(!name) return;
-  const muscle=prompt('Grupo muscular (ex.: Costas, Peito, Pernas):','Costas')||'Costas';
+// Criar exercício por nome (formulário em linha, como no protótipo —
+// exercícios criados por você não têm guia de execução).
+function createExFormHTML(ctx){
+  return `<div class="card" style="border-color:var(--gold)"><label class="small muted">Nome do exercício</label><input id="cexName-${ctx}" placeholder="Ex.: Meio terra"><label class="small muted">Grupo muscular</label><input id="cexMuscle-${ctx}" placeholder="Ex.: Costas" value="Costas"><div class="row"><button class="primary" onclick="submitCreateEx('${ctx}')">Criar exercício</button><button onclick="toggleCreateEx('${ctx}')">Cancelar</button></div><p class="small muted">Exercícios criados por você não têm guia de execução.</p></div>`;
+}
+function toggleCreateEx(ctx){ const box=$('#cexBox-'+ctx); if(!box) return; box.innerHTML=box.innerHTML?'':createExFormHTML(ctx); const inp=$('#cexName-'+ctx); if(inp) inp.focus(); }
+function submitCreateEx(ctx){
+  const name=(($('#cexName-'+ctx)||{}).value||'').trim();
+  if(!name){ alert('Dê um nome ao exercício.'); return; }
+  const muscle=(($('#cexMuscle-'+ctx)||{}).value||'').trim()||'Costas';
   const id='custom-'+Date.now();
   const ex={id:id,name:name,muscle:muscle};
-  state.user.customExercises.push(ex); D.CUSTOM_EXERCISES.push(ex); saveDB(); alert('Exercício criado: '+name+' — sem guia de execução, como no protótipo.'); go('treino');
+  state.user.customExercises.push(ex); D.CUSTOM_EXERCISES.push(ex); saveDB();
+  alert('Exercício criado: '+name+' — sem guia de execução, como no protótipo.');
+  if(ctx==='mission' && state.mission){ addToMission(id); return; }
+  go('treino');
 }
+function createCustomExercise(){ toggleCreateEx('treino'); }
 function addToMission(id){ if(!state.mission){ state.mission={routineName:'Novo treino personalizado',exercises:[],day:1,custom:true}; } state.mission.exercises.push({id:id,sets:[],defSets:3,defReps:10,defWeight:20}); go('treino'); }
 function missionView(){
   const m=state.mission;
-  return `<div class="card"><h3>Missão em andamento</h3><p class="muted small">${esc(m.routineName)} · cada série feita vale XP</p>
+  const total=m.exercises.reduce((a,ex)=>a+ex.sets.length,0);
+  const done=m.exercises.reduce((a,ex)=>a+ex.sets.filter(s=>s.done).length,0);
+  const ready=(state.user.loot||[]).filter(l=>!l.used).length;
+  return `<div class="card">
+  <p class="small" style="color:var(--sage);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:0">Missão em andamento</p>
+  <h2 style="font-family:Oswald;font-size:28px;text-transform:uppercase;margin:4px 0">${esc(m.routineName)}</h2>
+  <p class="muted small" style="margin-top:0">${done} de ${total} séries concluídas · cada série feita vale XP</p>
+  <button class="restBtn" onclick="openRest(false)">${ic('timer',20)}<span><b>Descanso</b> <span class="muted">· padrão ${fmtRestDur(state.user.restSeconds||90)}</span></span><span style="margin-left:auto;color:var(--muted)">${ic('chevR',16)}</span></button>
+  <button class="backpackWide" onclick="go('backpack')">${ic('backpack',20)} Abrir mochila${ready?` <span class="pill">${ready}</span>`:''}</button>
   ${m.exercises.map((ex,ei)=>{ const e=exById(ex.id);
-    const label=e.measure==='distance'?'Cardio (min/km)':e.measure==='duration'?'Tempo (s)':e.measure==='reps'?'Reps':'Série (reps/kg)';
-    const done=ex.sets.length;
-    return `<div class="exRow"><span><b onclick="guideModal('${e.id}')" style="cursor:pointer">${esc(e.name)}</b><br><span class="muted small">${ex.sets.map(s=>setLabel(s)).join(' · ')||'nenhuma série ainda'}</span></span>
-    <span><button onclick="addSet(${ei})">+ ${label}</button>${done?`<button onclick="removeSet(${ei})">−</button>`:''}</span></div>`; }).join('')||'<p class="muted">Adicione exercícios pela busca acima.</p>'}
-  <p class="small muted">Você pode adicionar exercícios durante o treino também.</p>
-  <div class="row"><button onclick="openRest()">⏱ Descanso · ${fmtRest(state.user.restSeconds||90)}</button><button class="primary" onclick="finishMission()">Concluir missão</button><button onclick="discardMission()">Descartar treino</button></div></div>`;
+    return `<section style="margin-top:16px"><div class="row between"><h3 style="margin:0"><button class="exNameBtn" onclick="guideModal('${e.id}')">${esc(e.name)}</button></h3><span class="small muted">${esc(e.muscle)} · <button class="linkBtn" onclick="guideModal('${e.id}')">Ver execução</button></span></div>
+    ${ex.sets.map((s,si)=>setRowHTML(ei,si,s,e)).join('')}
+    <button class="addSetBtn" onclick="addSet(${ei})">${ic('plus',16)} Série</button></section>`; }).join('')||'<p class="muted">Adicione exercícios pela busca abaixo.</p>'}
+  <div style="margin-top:18px"><p class="small" style="font-weight:700">Adicionar exercício ao treino</p>
+  <div class="searchBox">${ic('search',18)}<input placeholder="Buscar exercício pelo nome…" oninput="missionSearchEx(this.value)"></div>
+  <div id="missionExList"><p class="small muted">Digite para buscar</p></div>
+  <button class="linkBtn" onclick="toggleCreateEx('mission')">Não achou o exercício? Criar um novo</button>
+  <div id="cexBox-mission"></div></div>
+  <button class="primary" style="width:100%;margin-top:18px;padding:14px;font-size:18px;font-family:Oswald;text-transform:uppercase;letter-spacing:.03em" ${done===0?'disabled':''} onclick="finishMission()">Concluir missão</button>
+  ${done===0?'<p class="small muted" style="text-align:center">Marque pelo menos uma série como feita para concluir.</p>':''}
+  <div style="text-align:center;margin-top:12px">${state.confirmDiscard?`<span class="small" style="color:var(--terra)">Descartar sem XP?</span> <button onclick="discardMission()">Sim, descartar</button> <button onclick="cancelDiscard()">Voltar</button>`:`<button class="linkBtn muted" onclick="askDiscard()">Descartar treino</button>`}</div>
+  </div>`;
 }
 function setLabel(s){ if(s.kind==='distance') return (s.min||0)+' min · '+(s.km||0)+' km'; if(s.kind==='duration') return (s.seconds||0)+'s'; if(s.kind==='reps') return (s.reps||0)+' reps'; return (s.reps||0)+'×'+(s.weight||0)+' kg'; }
+// Uma linha por série (protótipo SetRow): número, campos conforme a medida,
+// botão de marcar feita (abre o descanso) e lixeira para remover a série.
+function setRowHTML(ei,si,s,e){
+  const m=e.measure||'weight';
+  let inputs='';
+  if(m==='distance'){
+    inputs=`<label class="setField"><input id="distMin-${ei}-${si}" type="number" inputmode="numeric" min="0" value="${s.min||0}" onchange="setDistanceField(${ei},${si})" aria-label="Duração em minutos"></label><span class="unit">min</span>
+    <label class="setField"><input id="distKm-${ei}-${si}" type="number" inputmode="decimal" min="0" step="0.1" value="${s.km||0}" onchange="setDistanceField(${ei},${si})" aria-label="Distância em km"></label><span class="unit">km</span>`;
+  } else if(m==='duration'){
+    inputs=`<label class="setField"><input id="durMin-${ei}-${si}" type="number" inputmode="numeric" min="0" value="${Math.floor((s.seconds||0)/60)}" onchange="setDurationField(${ei},${si})" aria-label="Duração em minutos"></label><span class="unit">min</span>
+    <label class="setField"><input id="durSec-${ei}-${si}" type="number" inputmode="numeric" min="0" max="59" value="${(s.seconds||0)%60}" onchange="setDurationField(${ei},${si})" aria-label="Duração em segundos"></label><span class="unit">seg</span>`;
+  } else if(m==='reps'){
+    inputs=`<label class="setField"><input type="number" inputmode="numeric" min="0" value="${s.reps||0}" onchange="setField(${ei},${si},'reps',this.value)" aria-label="Repetições"></label><span class="unit">reps</span>`;
+  } else {
+    inputs=`<label class="setField"><input type="number" inputmode="numeric" min="0" value="${s.reps||0}" onchange="setField(${ei},${si},'reps',this.value)" aria-label="Repetições"></label><span class="unit">reps</span>
+    <label class="setField"><input type="number" inputmode="decimal" min="0" step="0.5" value="${s.weight||0}" onchange="setField(${ei},${si},'weight',this.value)" aria-label="Carga em kg"></label><span class="unit">kg</span>`;
+  }
+  return `<div class="setRow ${s.done?'done':''}"><span class="num">${si+1}</span>${inputs}
+  <button class="setCheck ${s.done?'done':''}" onclick="toggleSetDone(${ei},${si})" aria-label="${s.done?'Desmarcar série '+(si+1):'Marcar série '+(si+1)+' como feita'}" aria-pressed="${!!s.done}">${ic('check',20)}</button>
+  <button class="setTrash" onclick="removeSet(${ei},${si})" aria-label="Remover série ${si+1}">${ic('trash',16)}</button></div>`;
+}
+function setField(ei,si,field,val){ const s=state.mission.exercises[ei].sets[si]; if(!s) return; s[field]=Math.max(0,parseFloat(val)||0); }
+function setDurationField(ei,si){ const s=state.mission.exercises[ei].sets[si]; if(!s) return; const mn=Math.max(0,parseInt(($('#durMin-'+ei+'-'+si)||{}).value||'0',10)); const sc=Math.max(0,Math.min(59,parseInt(($('#durSec-'+ei+'-'+si)||{}).value||'0',10))); s.seconds=mn*60+sc; }
+function setDistanceField(ei,si){ const s=state.mission.exercises[ei].sets[si]; if(!s) return; s.min=Math.max(0,parseInt(($('#distMin-'+ei+'-'+si)||{}).value||'0',10)); s.km=Math.max(0,parseFloat(($('#distKm-'+ei+'-'+si)||{}).value||'0')); }
+// Valores iniciais de uma série nova (protótipo planItemDefaults): distância
+// 20 min · 2 km; duração 60 s; só reps 12; força reps da rotina e carga da
+// rotina (ou 20 kg quando a rotina não define carga).
+function defaultSetFor(ex,e){
+  const m=e.measure||'weight';
+  if(m==='distance') return {kind:'distance',min:20,km:2,reps:0,weight:0,done:false};
+  if(m==='duration') return {kind:'duration',seconds:60,reps:0,weight:0,done:false};
+  if(m==='reps') return {kind:'reps',reps:12,weight:0,done:false};
+  return {kind:'weight',reps:ex.defReps||10,weight:ex.defWeight||20,done:false};
+}
 function addSet(ei){
   const ex=state.mission.exercises[ei]; const e=exById(ex.id);
   const last=ex.sets[ex.sets.length-1];
-  if(e.measure==='distance'){ const min=parseInt(prompt('Duração (min):',String(last?last.min:20))||'20',10); const km=parseFloat(prompt('Distância (km):',String(last?last.km:2))||'2'); ex.sets.push({kind:'distance',min:min,km:km,reps:0,weight:0}); }
-  else if(e.measure==='duration'){ const s=parseInt(prompt('Tempo (segundos):',String(last?last.seconds:60))||'60',10); ex.sets.push({kind:'duration',seconds:s,reps:0,weight:0}); }
-  else if(e.measure==='reps'){ const r=parseInt(prompt('Reps:',String(last?last.reps:12))||'12',10); ex.sets.push({kind:'reps',reps:r,weight:0}); }
-  else { const reps=parseInt(prompt('Reps:',String(last?last.reps:(ex.defReps||10)))||'10',10); const w=parseFloat(prompt('Carga (kg):',String(last?last.weight:(ex.defWeight||20)))||'20'); ex.sets.push({kind:'weight',reps:reps,weight:w}); }
-  openRest(); go('treino');
+  // "+ Série" copia a última série (protótipo); sem série anterior, usa o padrão.
+  ex.sets.push(last?Object.assign({},last,{done:false}):defaultSetFor(ex,e));
+  go('treino');
+}
+function toggleSetDone(ei,si){
+  const s=state.mission.exercises[ei].sets[si]; if(!s) return;
+  s.done=!s.done;
+  if(s.done){ openRest(true); return; } // marcar feita abre o descanso sozinho
+  go('treino');
+}
+function removeSet(ei,si){ const ex=state.mission.exercises[ei]; if(si==null){ ex.sets.pop(); } else { ex.sets.splice(si,1); } go('treino'); }
+function askDiscard(){ state.confirmDiscard=true; go('treino'); }
+function cancelDiscard(){ state.confirmDiscard=false; go('treino'); }
+function discardMission(){ state.mission=null; state.confirmDiscard=false; closeModal(); go('treino'); }
+function missionSearchEx(q){
+  const el=$('#missionExList'); if(!el) return;
+  q=(q||'').trim();
+  if(!q){ el.innerHTML='<p class="small muted">Digite para buscar</p>'; return; }
+  const list=D.EXERCISES.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())).slice(0,10);
+  el.innerHTML=list.map(e=>`<div class="exRow"><span onclick="guideModal('${e.id}')" style="cursor:pointer"><b>${esc(e.name)}</b><br><span class="muted small">${e.muscle}</span></span><button onclick="addToMission('${e.id}')">+ Adicionar</button></div>`).join('')||'<p class="muted">Nenhum exercício com esse nome.</p>';
 }
 function fmtRest(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
-function openRest(){
-  state.restLeft=state.user.restSeconds||90; state.restPaused=false; state.restDone=false;
-  const presets=[30,60,90,120,180,300];
-  showModal(`<h3>⏱ Descanso</h3>
-  <div class="restRing" id="restRing"><span id="restClock">${fmtRest(state.restLeft)}</span></div>
-  <p class="small muted" style="text-align:center" id="restHint">Começa sozinho ao concluir uma série — ou inicie agora:</p>
-  <div class="row" style="justify-content:center" id="restPresets">${presets.map(p=>`<button onclick="startRest(${p})">${p===60?'1 min':p===90?'1:30':p===180?'3 min':p===300?'5 min':p+'s'}</button>`).join('')}</div>
-  <div class="row" style="justify-content:center"><button onclick="restAdd()">+30s</button><button onclick="restPauseToggle()" id="restPauseBtn">Pausar</button><button class="primary" onclick="closeModal()">Pular</button></div>
-  <details class="collapse"><summary>Tempo padrão de descanso</summary><p class="small muted">É o tempo que o cronômetro usa ao concluir cada série.</p>
-  <div class="row"><input id="restCustom" type="number" min="10" max="3600" value="${state.user.restSeconds||90}" placeholder="Ex.: 75" style="width:120px"><button onclick="saveRestDefault()">Salvar</button></div>
-  <p class="small muted">Tempo específico (segundos), de 10 a 3600.</p></details>
-  <p class="small muted">Ao zerar, vibra e avisa — mesmo com a tela bloqueada.</p>`);
-  startRestTimer();
+function fmtRestDur(s){ if(s<60) return s+'s'; const m=Math.floor(s/60), r=s%60; return r===0?m+' min':m+':'+String(r).padStart(2,'0'); }
+// Descanso (protótipo RestTimerPopup): o cronômetro NÃO fica sempre
+// visível — vive num pop-up que abre sozinho ao marcar uma série como feita
+// e pode ser aberto à mão pelo botão fino "Descanso". Ao zerar, vibra e
+// notifica (mesmo com a tela bloqueada) e mostra "Vai!". A contagem usa o
+// horário de término, então acorda certa mesmo após segundo plano.
+const REST_PRESETS=[30,60,90,120,180,300];
+const REST_CIRC=2*Math.PI*52;
+function openRest(auto){
+  const def=state.user.restSeconds||90;
+  state.restShowSettings=false; state.restMsg='';
+  if(auto){ startRestCountdown(def); return; }
+  state.restPhase='idle'; state.restLeft=def; state.restTotal=def;
+  renderRestModal();
 }
-function restAdd(){ state.restLeft+=30; const el=$('#restClock'); if(el) el.textContent=fmtRest(state.restLeft); }
-function restPauseToggle(){ state.restPaused=!state.restPaused; const b=$('#restPauseBtn'); if(b) b.textContent=state.restPaused?'Continuar':'Pausar'; }
+function restRingHTML(){
+  const done=state.restPhase==='done';
+  const left=state.restPhase==='idle'?(state.user.restSeconds||90):state.restLeft;
+  const prog=state.restTotal>0?Math.max(0,Math.min(1,left/state.restTotal)):1;
+  return `<div style="display:flex;flex-direction:column;align-items:center;margin-top:8px"><div style="position:relative;width:132px;height:132px">
+  <svg width="132" height="132" viewBox="0 0 132 132"><circle cx="66" cy="66" r="52" fill="none" stroke="var(--line)" stroke-width="8"/><circle id="restRingFg" cx="66" cy="66" r="52" fill="none" stroke="${done?'var(--gold)':'var(--sage)'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${REST_CIRC.toFixed(1)}" stroke-dashoffset="${(REST_CIRC*(1-(state.restPhase==='idle'?1:prog))).toFixed(1)}" transform="rotate(-90 66 66)"/></svg>
+  <span id="restClock" style="position:absolute;inset:0;display:grid;place-items:center;font-family:Oswald;font-size:34px;color:${done?'var(--gold)':'var(--text)'}">${done?'Vai!':fmtRest(left)}</span></div>
+  ${state.restPhase==='idle'?'<p class="small muted" style="text-align:center" id="restHint">Começa sozinho ao concluir uma série — ou inicie agora:</p>':''}
+  ${done?'<p class="small gold" style="text-align:center"><b>Descanso acabou! Hora da próxima série.</b></p>':''}</div>`;
+}
+function renderRestModal(){
+  const def=state.user.restSeconds||90;
+  const ph=state.restPhase;
+  const counting=ph==='counting'||ph==='paused';
+  const done=ph==='done';
+  showModal(`<div class="row between"><p class="small muted" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:0">Descanso · padrão ${fmtRestDur(def)}</p><button onclick="closeModal()" aria-label="Fechar" style="min-height:36px">×</button></div>
+  ${restRingHTML()}
+  ${ph==='idle'?`<div class="row" style="justify-content:center;margin-top:10px">${REST_PRESETS.map(p=>`<button onclick="startRest(${p})" style="${p===def?'background:var(--sage);color:var(--sage-ink);border-color:var(--sage);font-weight:700':''}">${fmtRestDur(p)}</button>`).join('')}</div>`:''}
+  ${counting?`<div class="row" style="justify-content:center;margin-top:10px"><button onclick="restAdd()">+30s</button><button onclick="restPauseToggle()" id="restPauseBtn">${ph==='counting'?'Pausar':'Continuar'}</button><button class="primary" onclick="closeModal()">${ic('skip',16)} Pular</button></div>`:''}
+  ${done?`<button class="goldBtn" style="width:100%;margin-top:10px;padding:12px;font-size:18px;font-family:Oswald;text-transform:uppercase" onclick="closeModal()">Vai!</button>`:''}
+  ${!counting?`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+    <button onclick="toggleRestSettings()">${ic('gear',16)} Tempo padrão de descanso</button>
+    ${state.restShowSettings?`<p class="small muted">É o tempo que o cronômetro usa ao concluir cada série.</p>
+    <div class="row">${REST_PRESETS.map(p=>`<button onclick="saveRestPreset(${p})" style="${p===def?'background:var(--sage);color:var(--sage-ink);border-color:var(--sage);font-weight:700':''}">${fmtRestDur(p)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><input id="restCustom" type="number" min="10" max="3600" value="${def}" placeholder="Ex.: 75" style="width:120px"><button onclick="saveRestDefault()">Salvar</button></div>
+    <p class="small muted">Tempo específico (segundos), de 10 a 3600.</p>
+    ${state.restMsg?`<p class="small sage">${esc(state.restMsg)}</p>`:''}`:''}
+  </div>`:''}
+  <p class="small muted" style="text-align:center">Ao zerar, vibra e avisa — mesmo com a tela bloqueada.</p>`);
+}
+function toggleRestSettings(){ state.restShowSettings=!state.restShowSettings; state.restMsg=''; renderRestModal(); }
+function startRestCountdown(sec){
+  try{ if(typeof Notification!=='undefined' && Notification.permission==='default') Notification.requestPermission().catch(()=>{}); }catch(e){}
+  state.restTotal=sec; state.restLeft=sec; state.restEndsAt=Date.now()+sec*1000;
+  state.restPhase='counting'; state.restDone=false;
+  renderRestModal(); startRestTimer();
+}
+function startRest(sec){ startRestCountdown(sec); }
+function startRestTimer(){
+  clearInterval(state.restTimer);
+  state.restTimer=setInterval(()=>{
+    if(state.restPhase!=='counting') return;
+    const remain=Math.max(0,Math.ceil((state.restEndsAt-Date.now())/1000));
+    state.restLeft=remain;
+    const clock=$('#restClock'); if(clock) clock.textContent=fmtRest(remain);
+    const fg=$('#restRingFg'); if(fg) fg.setAttribute('stroke-dashoffset',(REST_CIRC*(1-(state.restTotal>0?remain/state.restTotal:0))).toFixed(1));
+    if(remain<=0){
+      state.restPhase='done'; state.restDone=true; clearInterval(state.restTimer);
+      try{ if(navigator.vibrate) navigator.vibrate([220,90,220]); }catch(e){}
+      try{ if(typeof Notification!=='undefined' && Notification.permission==='granted') new Notification('Descanso acabou!',{body:'Hora da próxima série.',tag:'fitrpg-rest-timer'}); }catch(e){}
+      renderRestModal();
+    }
+  },200);
+}
+function restAdd(){
+  state.restLeft+=30; state.restTotal+=30;
+  if(state.restPhase==='counting') state.restEndsAt+=30000;
+  else if(state.restPhase==='done'){ state.restPhase='counting'; state.restEndsAt=Date.now()+state.restLeft*1000; startRestTimer(); }
+  const clock=$('#restClock'); if(clock) clock.textContent=fmtRest(state.restLeft);
+  const fg=$('#restRingFg'); if(fg) fg.setAttribute('stroke-dashoffset',(REST_CIRC*(1-(state.restTotal>0?state.restLeft/state.restTotal:0))).toFixed(1));
+  if(state.restPhase==='done') renderRestModal();
+}
+function restPauseToggle(){
+  if(state.restPhase==='counting'){ state.restPhase='paused'; clearInterval(state.restTimer); }
+  else if(state.restPhase==='paused'){ state.restPhase='counting'; state.restEndsAt=Date.now()+state.restLeft*1000; startRestTimer(); }
+  else return;
+  renderRestModal();
+}
+function saveRestPreset(sec){ state.user.restSeconds=sec; saveDB(); syncProfileToSupabase(); state.restMsg='Padrão salvo: '+fmtRestDur(sec)+'.'; state.restLeft=sec; state.restTotal=sec; renderRestModal(); }
+function saveRestDefault(){
+  const v=parseInt((($('#restCustom')||{}).value||''),10);
+  if(!v||v<10||v>3600){ state.restMsg='Escolha entre 10 e 3600 segundos.'; renderRestModal(); return; }
+  state.user.restSeconds=v; saveDB(); syncProfileToSupabase();
+  state.restMsg='Padrão salvo: '+fmtRestDur(v)+'.'; state.restLeft=v; state.restTotal=v; renderRestModal();
+}
 function finishMission(){
   const m=state.mission, u=state.user, b=currentBoss();
   const today=new Date().toISOString().slice(0,10);
@@ -411,7 +593,10 @@ function finishMission(){
   const track=(exId,s)=>{ const cur=bestNow[exId]||(bestNow[exId]={weight:0,reps:0,volume:0,duration:0,distance:0});
     cur.weight=Math.max(cur.weight,s.weight||0); cur.reps=Math.max(cur.reps,s.reps||0);
     cur.volume=Math.max(cur.volume,(s.reps||0)*(s.weight||0)); cur.duration=Math.max(cur.duration,s.seconds||0); cur.distance=Math.max(cur.distance,s.km||0); };
-  m.exercises.forEach(ex=>{ const e=exById(ex.id); ex.sets.forEach(s=>{
+  // Só séries marcadas como feitas contam (protótipo: finishWorkout usa
+  // doneSets = sets.filter(s => s.done) para XP, moedas e recordes).
+  const doneExercises=m.exercises.map(ex=>({id:ex.id,sets:ex.sets.filter(s=>s.done),defSets:ex.defSets,defReps:ex.defReps,defWeight:ex.defWeight}));
+  doneExercises.forEach(ex=>{ const e=exById(ex.id); ex.sets.forEach(s=>{
     doneSets++;
     if((s.km||0)>0){ xp+=10+Math.round(s.min||0)+Math.round((s.km||0)*5); cardioMin+=(s.min||0); cardioKm+=(s.km||0); }
     else if((s.seconds||0)>0 && !s.reps && !s.weight){ xp+=10+Math.ceil((s.seconds||0)/30)*2; }
@@ -431,7 +616,7 @@ function finishMission(){
   const coins=20+doneSets*2+prCount*10;
   let dmg=bossDamage(b); if((setsByMuscle[b.weakness]||0)>=3) dmg+=40;
   u.totalXp+=xp; u.coins+=coins;
-  u.workouts.push({routineName:m.routineName,date:today,xp:xp,volumeKg:vol,cardioMin:Math.round(cardioMin*10)/10,cardioKm:Math.round(cardioKm*100)/100,day:m.day||1,repsTotal:repsTotal,sets:m.exercises,coins:coins,prCount:prCount});
+  u.workouts.push({routineName:m.routineName,date:today,xp:xp,volumeKg:vol,cardioMin:Math.round(cardioMin*10)/10,cardioKm:Math.round(cardioKm*100)/100,day:m.day||1,repsTotal:repsTotal,sets:doneExercises,coins:coins,prCount:prCount});
   u.streak=calcStreak(u);
   const lv=levelFromXp(u.totalXp); const leveledUp=lv.level>u.level; u.level=lv.level;
   u.bossHp=Math.max(0,u.bossHp-dmg); u.bossDamageTotal=(u.bossDamageTotal||0)+dmg;
@@ -444,12 +629,12 @@ function finishMission(){
   if(defeated){ defeatBoss(u,b); lootMsg+='<br><b>'+t('bossDown')+'</b> '+esc(b.name)+' — loot: '+esc(b.loot); }
   checkAchievements(u);
   saveDB(); state.mission=null; closeModal();
-  if(MODE==='supabase' && state.user.supabaseId){ supabaseInsert('workouts',{owner:state.user.supabaseId,routine_name:m.routineName,xp:xp,volume_kg:vol,cardio_min:cardioMin,cardio_km:cardioKm,sets:m.exercises,boss_damage:dmg,boss_defeated:defeated}); if(defeated) supabaseInsert('boss_defeats',{owner:state.user.supabaseId,boss_id:b.id,chapter:u.chapter,cycle:u.cycle}); syncProfileToSupabase(); }
+  if(MODE==='supabase' && state.user.supabaseId){ supabaseInsert('workouts',{owner:state.user.supabaseId,routine_name:m.routineName,xp:xp,volume_kg:vol,cardio_min:cardioMin,cardio_km:cardioKm,sets:doneExercises,boss_damage:dmg,boss_defeated:defeated}); if(defeated) supabaseInsert('boss_defeats',{owner:state.user.supabaseId,boss_id:b.id,chapter:u.chapter,cycle:u.cycle}); syncProfileToSupabase(); }
   showModal(`<h3>${t('missionDone')}</h3><p style="font-size:34px;text-align:center" class="sage"><b>+${xp} XP</b></p>
   ${boostPct>0?`<p class="small gold" style="text-align:center">Impulso de loot (+${boostPct}%): +${boostBonus} XP extras</p>`:''}
   ${leveledUp?`<p class="sage" style="text-align:center"><b>Subiu para o nível ${u.level}!</b></p>`:''}
   ${defeated?`<p class="terra" style="text-align:center"><b>O boss caiu nesta semana!</b></p>`:''}
-  <div class="grid2"><div class="card">🪙 Moedas<br><b>+${coins}</b></div><div class="card">🏆 Recordes<br><b>${prCount}</b></div><div class="card">Volume<br><b>${fmtKg(vol)}</b></div><div class="card">Dano ao boss<br><b>${dmg}</b></div></div>
+  <div class="grid2"><div class="card">${ic('coin',16)} Moedas<br><b>+${coins}</b></div><div class="card">${ic('trophy',16)} Recordes<br><b>${prCount}</b></div><div class="card">Volume<br><b>${fmtKg(vol)}</b></div><div class="card">Dano ao boss<br><b>${dmg}</b></div></div>
   ${cardioMin>0||cardioKm>0?`<p class="small muted">Cardio: ${cardioMin} min · ${cardioKm} km</p>`:''}
   ${newRecords.length?'<p class="small gold">'+newRecords.join('<br>')+'</p>':''}
   ${lootMsg?`<p class="small">${lootMsg}</p>`:''}
@@ -603,7 +788,7 @@ function viewSocial(){
   <details class="collapse" open><summary>Treino conjunto</summary>${jointView()}</details>
   <details class="collapse" open><summary>Amigos da guilda</summary>
     <div class="row between"><input placeholder="Procurar amigo pelo nome ou código…" oninput="searchFriend(this.value)" style="flex:1"><button onclick="showFriendForm()">+ Adicionar amigo</button></div>
-    <div id="friendList">${fr.map(f=>{ const s=friendStats(f); return `<div class="exRow"><span onclick="miniProfile('${esc(f.email)}')" style="cursor:pointer"><b>${esc(f.heroName)}</b> · <span class="gold">${esc(f.code)}</span><br><span class="muted small">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · ${s.totalXp} XP · ${s.weekWorkouts} missões na semana · ofensiva ${s.streak}</span></span><span><button onclick="pvpModal('${esc(f.email)}')">⚔ Duelar</button> <button onclick="miniProfile('${esc(f.email)}')">Perfil</button>${f.manual?` <button onclick="showFriendForm('${esc(f.email)}')">Editar</button> <button onclick="removeFriend('${esc(f.email)}')">Remover</button>`:''}</span></div>`; }).join('')||'<p class="muted">Nenhum amigo na guilda ainda. Compartilhe seu código com quem também treina e adicione o código dela aqui para duelar.</p>'}</div>
+    <div id="friendList">${fr.map(f=>{ const s=friendStats(f); return `<div class="exRow"><span onclick="miniProfile('${esc(f.email)}')" style="cursor:pointer"><b>${esc(f.heroName)}</b> · <span class="gold">${esc(f.code)}</span><br><span class="muted small">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · ${s.totalXp} XP · ${s.weekWorkouts} missões na semana · ofensiva ${s.streak}</span></span><span><button onclick="pvpModal('${esc(f.email)}')">${ic('sword',15)} Duelar</button> <button onclick="miniProfile('${esc(f.email)}')">Perfil</button>${f.manual?` <button onclick="showFriendForm('${esc(f.email)}')">Editar</button> <button onclick="removeFriend('${esc(f.email)}')">Remover</button>`:''}</span></div>`; }).join('')||'<p class="muted">Nenhum amigo na guilda ainda. Compartilhe seu código com quem também treina e adicione o código dela aqui para duelar.</p>'}</div>
     <div id="friendFormBox"></div></details>`;
 }
 function searchFriend(q){
@@ -623,7 +808,7 @@ function miniProfile(email){
   const best={xp:Math.max(1,...ranked.map(r=>r.xp)),dmg:Math.max(1,...ranked.map(r=>r.bossDamage)),freq:Math.max(1,...ranked.map(r=>r.workouts))};
   const me=ranked.find(r=>r.email===f.email);
   const monthChart=[['XP no mês',s.monthXp,best.xp],['Dano no boss',s.monthBossDamage,best.dmg],['Frequência',s.monthWorkouts,best.freq]];
-  showModal(`<h3>${esc(f.heroName)}</h3><div class="avatarWrap">${f.manual?`<div style="font-size:64px">🛡️</div>`:avatarSVG(f,120)}</div>
+  showModal(`<h3>${esc(f.heroName)}</h3><div class="avatarWrap">${f.manual?`<div style="display:grid;place-items:center;height:120px;color:var(--gold)">${ic('hero',64)}</div>`:avatarSVG(f,120)}</div>
   <p class="muted">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · Capítulo ${f.chapter||1}${me?' · '+me.place+'º — '+me.score+' Nota':''} · ${esc(f.code||'')}</p>
   <div class="grid2">
     <div class="card">XP total<br><b>${s.totalXp}</b></div><div class="card">Missões na semana<br><b>${s.weekWorkouts}</b></div>
@@ -632,8 +817,8 @@ function miniProfile(email){
   </div>
   <h4>Desempenho no mês</h4>${monthChart.map(([l,v,bv])=>`<div class="graphRow"><span>${l}</span><span>${v}</span></div><div class="bar"><i style="width:${Math.round(v/bv*100)}%;background:var(--gold)"></i></div>`).join('')}
   ${!f.manual?`<h4>Por grupo muscular</h4>${Object.entries(byMuscle).map(([m,v])=>`<div class="graphRow"><span>${esc(m)}</span><span>${v} séries</span></div><div class="bar"><i style="width:${Math.round(v/maxV*100)}%"></i></div>`).join('')||'<p class="muted">Sem treinos ainda.</p>'}`:''}
-  ${f.showcase&&f.showcase.length?`<h4>Vitrine de medalhas</h4><div class="medalRow">${f.showcase.map(id=>`<span class="medalChip">🏅 ${esc(medalName(id))}</span>`).join('')}</div>`:''}
-  <div class="row"><button onclick="pvpModal('${esc(f.email)}')">⚔️ Duelar</button><button onclick="closeModal()">Fechar</button></div>`);
+  ${f.showcase&&f.showcase.length?`<h4>Vitrine de medalhas</h4><div class="medalRow">${f.showcase.map(id=>`<span class="medalChip">${ic('trophy',13)} ${esc(medalName(id))}</span>`).join('')}</div>`:''}
+  <div class="row"><button onclick="pvpModal('${esc(f.email)}')">${ic('sword',15)} Duelar</button><button onclick="closeModal()">Fechar</button></div>`);
 }
 function pvpModal(email){
   const f=findUserByKey(email), u=state.user; if(!f) return;
@@ -677,7 +862,7 @@ function rankingView(){
   const ym=new Date().toISOString().slice(0,7);
   const theme=D.MONTH_THEMES[parseInt(ym.slice(5,7),10)-1];
   const border=i=>i===0?'#c9a86a':i===1?'#b9bec4':i===2?'#b07a4a':'transparent';
-  const row=(u,i)=>{ const av=u.user&&!u.user.manual?`<div class="rankAvatar" style="border-color:${border(i)}">${avatarSVG(u.user,44)}</div>`:`<div class="rankAvatar" style="border-color:${border(i)};display:flex;align-items:center;justify-content:center">🛡️</div>`;
+  const row=(u,i)=>{ const av=u.user&&!u.user.manual?`<div class="rankAvatar" style="border-color:${border(i)}">${avatarSVG(u.user,44)}</div>`:`<div class="rankAvatar" style="border-color:${border(i)};display:flex;align-items:center;justify-content:center;color:var(--gold)">${ic('hero',26)}</div>`;
     return `<div class="exRow" onclick="miniProfile('${esc(u.email)}')" style="cursor:pointer;align-items:center"><span style="display:flex;gap:8px;align-items:center">${av}<span><b>${i+1}º ${esc(u.heroName)}</b> ${u.isMe?'<span class="pill sage">Você</span>':''}<br><span class="muted small">XP no mês: ${u.xp} · Dano no boss: ${u.bossDamage} · Treinos: ${u.workouts}</span></span></span><span style="text-align:right"><b style="color:${border(i)==='transparent'?'inherit':border(i)}">${u.score}</b><br><span class="small muted">Nota</span></span></div>`; };
   return `<div class="row"><button class="${(state.rankTab||'geral')==='geral'?'chip goldOn':''}" onclick="state.rankTab='geral';go('social')">Geral</button><button class="${state.rankTab==='guilda'?'chip goldOn':''}" onclick="state.rankTab='guilda';go('social')">Guilda</button></div>
   <p class="small muted">${ym} · medalha do mês: <span style="color:${theme.color}">●</span> ${theme.icon} · toque numa linha para ver o perfil.</p>
@@ -780,9 +965,9 @@ function viewAvatar(){
   const feats=featProgress(u);
   const earned=feats.filter(f=>f.earned).length;
   return `<div class="card"><label class="small muted">Nome do ${heroWord()}</label><input value="${esc(u.heroName)}" onchange="state.user.heroName=this.value||state.user.heroName;saveDB()">
-  <p class="small muted">Nível ${u.level} · ${esc(cls.name)} · Compre, equipe e veja na hora. <span class="pill">🪙 ${u.coins} moedas</span></p>
+  <p class="small muted">Nível ${u.level} · ${esc(cls.name)} · Compre, equipe e veja na hora. <span class="pill">${ic('coin',14)} ${u.coins} moedas</span></p>
   <div class="avatarWrap" style="margin:10px 0">${avatarSVG(u,190)}<p class="muted small">${heroWord()} · ${esc(cls.name)} — ${esc(cls.title||'')}</p><p class="muted small">${esc(cls.description||'')}</p></div>
-  <div class="row"><button onclick="randomAvatar()">✦ Aleatório</button><span class="small muted">Cada flechinha muda e já salva.</span></div>
+  <div class="row"><button onclick="randomAvatar()">${ic('sparkles',16)} Aleatório</button><span class="small muted">Cada flechinha muda e já salva.</span></div>
   <label class="small muted">Base</label><div class="row"><button onclick="setBase('feminina')">Feminina</button><button onclick="setBase('masculina')">Masculina</button></div>
   <label class="small muted">Classe</label><select onchange="changeClass(this.value)">${D.CLASSES.map(c=>`<option value="${c.id}" ${c.id===u.classId?'selected':''}>${c.name} — ${c.gear}</option>`).join('')}</select>
   <p class="small muted">${esc(cls.name)} · ${esc(cls.title||'')} — ${esc(cls.description||'')}</p>
@@ -796,11 +981,11 @@ function viewAvatar(){
   <p class="small muted">55 estilos de cabelo · 40 cores de cabelo · 32 cores de olhos · 12 tons de pele. O cabelo continua visível sob elmos/capuzes.</p>
   <button class="primary" style="width:100%" onclick="saveAppearance()">Salvar aparência</button></div>
   <div class="card"><h3>Equipamento</h3>${D.SLOTS.map(s=>{ const eq=u.avatar[s]&&D.EQUIPMENT.find(e=>e.id===u.avatar[s]); const isDefault=!eq||eq.id===D.SLOT_DEFAULTS[s]; return `<div class="exRow"><span><b>${D.SLOT_LABEL[s]}</b><br><span class="muted small">${isDefault?'vazio':esc(eq.name)}</span></span><button onclick="shopModal('${s}')">Ver itens</button></div>`; }).join('')}</div>
-  <div class="card"><h3>🏆 Vitrine de medalhas</h3>
-  <div class="medalRow">${(u.showcase||[]).map(id=>`<span class="medalChip">🏅 ${esc(medalName(id))}</span>`).join('')||'<span class="muted small">Nenhuma medalha ainda — top 3 do mês ou um grande feito.</span>'}</div>
+  <div class="card"><h3>${ic('trophy',18)} Vitrine de medalhas</h3>
+  <div class="medalRow">${(u.showcase||[]).map(id=>`<span class="medalChip">${ic('trophy',13)} ${esc(medalName(id))}</span>`).join('')||'<span class="muted small">Nenhuma medalha ainda — top 3 do mês ou um grande feito.</span>'}</div>
   <p class="small muted">Escolher medalhas · ${(u.showcase||[]).length}/5</p>
   <div>${u.medals.map(m=>`<button class="chip" onclick="toggleShowcase('${esc(m.id)}')">${(u.showcase||[]).includes(m.id)?'★':'☆'} ${esc(medalName(m.id))}</button>`).join('')||'<span class="muted small">Sem medalhas ainda.</span>'}</div>
-  <details class="collapse"><summary>🔥 Grandes feitos (${earned}/${feats.length})</summary>
+  <details class="collapse"><summary>${ic('flame',16)} Grandes feitos (${earned}/${feats.length})</summary>
   ${feats.map(f=>`<div class="featRow ${f.earned?'earned':''}"><div class="row between"><span><b>${esc(f.name)}</b></span><span>${f.earned?'✓':f.progress+'/'+f.target+' '+(f.unit==='kg'?'kg':f.unit==='reps'?'reps':f.unit==='days'?'dias':f.unit==='bosses'?'bosses':f.unit==='records'?'recordes':'missões')}</span></div><div class="bar"><i style="width:${Math.round(f.progress/f.target*100)}%"></i></div></div>`).join('')}
   </details></div>`;
 }
@@ -820,79 +1005,129 @@ function shopModal(slot){
   const u=state.user; const cls=D.CLASSES.find(c=>c.id===u.classId);
   const items=itemsForSlotClass(slot,u.classId);
   const colors=[...new Set(items.map(e=>e.color).filter(c=>c&&c!=='transparent'))];
-  let filtered=items;
-  if(state.shopFilter==='legendary') filtered=filtered.filter(e=>e.legendary);
-  if(state.shopFilter==='premium') filtered=filtered.filter(e=>e.premium);
-  if(state.shopFilter==='free') filtered=filtered.filter(e=>e.price===0);
-  if(state.shopColor) filtered=filtered.filter(e=>e.color===state.shopColor);
-  if(state.shopType) filtered=filtered.filter(e=>(e.gear||'outros')===state.shopType);
-  if(state.shopLevel){ const [a,b]=state.shopLevel.split('-').map(Number); filtered=filtered.filter(e=>e.unlockLevel>=a&&e.unlockLevel<=b); }
+  let filtered=applyShopFilters(items);
   showModal(`<h3>${D.SLOT_LABEL[slot]} — ${esc(cls.name)}</h3>
   <p class="small muted">Só peças da classe ${esc(cls.name)} e universais · ${filtered.length} de ${items.length} itens${isPro()?' · Grátis no PRO':''}.</p>
   <div class="row"><button onclick="state.shopFilter='all';shopModal('${slot}')">Todas</button><button onclick="state.shopFilter='free';shopModal('${slot}')">Grátis</button><button onclick="state.shopFilter='premium';shopModal('${slot}')">Premium</button><button onclick="state.shopFilter='legendary';shopModal('${slot}')">Lendárias</button></div>
   <div class="row"><span class="small muted">Cor:</span><button onclick="state.shopColor=null;shopModal('${slot}')">Tudo</button>${colors.slice(0,8).map(c=>`<button onclick="state.shopColor='${c}';shopModal('${slot}')" style="background:${c};width:22px;height:22px;border-radius:50%;padding:0;border:2px solid ${state.shopColor===c?'var(--gold)':'var(--line)'}" title="${c}"></button>`).join('')}</div>
   <div class="row"><span class="small muted">Tipo:</span><button onclick="state.shopType=null;shopModal('${slot}')">Tudo</button><button onclick="state.shopType='armor';shopModal('${slot}')">Armadura</button><button onclick="state.shopType='robe';shopModal('${slot}')">Roupão</button><button onclick="state.shopType='light';shopModal('${slot}')">Traje leve</button><button onclick="state.shopType='outros';shopModal('${slot}')">Outros</button></div>
   <div class="row"><span class="small muted">Nível:</span><button onclick="state.shopLevel=null;shopModal('${slot}')">Tudo</button><button onclick="state.shopLevel='1-5';shopModal('${slot}')">Nv 1–5</button><button onclick="state.shopLevel='6-10';shopModal('${slot}')">Nv 6–10</button><button onclick="state.shopLevel='11-15';shopModal('${slot}')">Nv 11–15</button><button onclick="state.shopLevel='16-20';shopModal('${slot}')">Nv 16–20</button></div>
-  <div style="max-height:50vh;overflow:auto">${filtered.map(e=>`<div class="exRow" onclick="equipPreview('${slot}','${e.id}')" style="cursor:pointer"><span><b>${esc(e.name)}</b>${e.legendary?' 👑':''}${e.premium?' ✨':''}<br><span class="muted small">${esc(e.blurb)}${e.achievement?` · Conquista: ${esc((D.LEGENDARY_ACHIEVEMENTS.find(a=>a.id===e.achievement)||{}).name||e.achievement)}`:''} · Nv ${e.unlockLevel}</span></span><span>${e.price?e.price+' 🪙':'Grátis'}</span></div>`).join('')||'<p class="muted">Nenhuma peça com esses filtros.</p>'}</div>
+  <div style="max-height:50vh;overflow:auto">${filtered.map(e=>`<div class="exRow" onclick="equipPreview('${slot}','${e.id}')" style="cursor:pointer"><span><b>${esc(e.name)}</b>${e.legendary?' '+ic('crown',13):''}${e.premium?' '+ic('sparkles',13):''}<br><span class="muted small">${esc(e.blurb)}${e.achievement?` · Conquista: ${esc((D.LEGENDARY_ACHIEVEMENTS.find(a=>a.id===e.achievement)||{}).name||e.achievement)}`:''} · Nv ${e.unlockLevel}</span></span><span>${e.price?e.price+' '+ic('coin',13):'Grátis'}</span></div>`).join('')||'<p class="muted">Nenhuma peça com esses filtros.</p>'}</div>
   <button onclick="closeModal()">Fechar</button>`);
 }
-function equipPreview(slot,id){
-  const u=state.user; const e=D.EQUIPMENT.find(x=>x.id===id); if(!e) return;
+// ---------- Gaveta lateral (protótipo Backpack.tsx / App.tsx) ----------
+// Painel fixo à direita (overlay + painel, largura total no celular):
+// prévia do avatar com a peça aplicada, detalhes e a ação (Equipar /
+// Comprar e equipar / Desequipar) fixa no rodapé da gaveta — sem precisar
+// voltar ao topo para equipar cada item.
+function openDrawer(html){ const r=$('#drawerRoot'); if(r) r.innerHTML=`<div class="drawerOverlay" onclick="closeDrawer()"></div><div class="drawer" role="dialog" aria-modal="true">${html}</div>`; }
+function closeDrawer(){ const r=$('#drawerRoot'); if(r) r.innerHTML=''; }
+function drawerHeadHTML(eyebrow,title){ return `<div class="drawerHead"><div style="min-width:0"><p class="small muted" style="text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:0">${eyebrow}</p><h3 style="font-family:Oswald;font-size:22px;text-transform:uppercase;margin:2px 0 0">${title}</h3></div><button onclick="closeDrawer()" aria-label="Fechar" style="min-height:36px">×</button></div>`; }
+function applyShopFilters(items){
+  let f=items;
+  if(state.shopFilter==='legendary') f=f.filter(e=>e.legendary);
+  if(state.shopFilter==='premium') f=f.filter(e=>e.premium);
+  if(state.shopFilter==='free') f=f.filter(e=>e.price===0);
+  if(state.shopColor) f=f.filter(e=>e.color===state.shopColor);
+  if(state.shopType) f=f.filter(e=>(e.gear||'outros')===state.shopType);
+  if(state.shopLevel){ const [a,b]=state.shopLevel.split('-').map(Number); f=f.filter(e=>e.unlockLevel>=a&&e.unlockLevel<=b); }
+  return f;
+}
+function equipDrawerHTML(slot,id,ctx){
+  const u=state.user; const e=D.EQUIPMENT.find(x=>x.id===id); if(!e) return '';
   const preview=Object.assign({}, u.avatar); preview[slot]=id;
   const featLocked=e.legendary==='feat' && !(u.achievements||[]).includes(e.achievement);
   const ach=D.LEGENDARY_ACHIEVEMENTS.find(a=>a.id===e.achievement);
+  const levelLocked=u.level<e.unlockLevel;
   const equipped=u.avatar[slot]===id;
   const owned=(u.avatar.owned||[]).includes(id);
-  showModal(`<h3>${esc(e.name)}</h3><div class="previewDrawer"><div>${AV.avatarSVG(Object.assign({},preview,{classId:u.classId}),u.level,150)}</div>
-  <div><p class="small muted">Prévia no avatar</p><p>${esc(e.blurb)}</p><p class="small muted">${esc(e.gear||'')} · Nv ${e.unlockLevel} · ${e.price?e.price+' 🪙':'Grátis'}${e.legendary?' · Lendária ('+(e.legendary==='feat'?'conquista':'moedas')+')':''}${e.premium?' · Premium':''}</p>
-  ${featLocked?`<p class="small muted">🔒 Conquista: ${esc(ach?ach.name:e.achievement)} — ${esc(ach?ach.desc:'')}</p>`:''}
-  ${u.level<e.unlockLevel?`<p class="small muted">Desbloqueia no nível ${e.unlockLevel} (você está no ${u.level}).</p>`:''}
-  ${owned?'<p class="small sage">Você já tem esta peça.</p>':''}${equipped?'<p class="small sage">Equipado agora no personagem.</p>':''}</div></div>
-  ${equipped?`<button class="primary" style="width:100%" onclick="unequip('${slot}');closeModal();go('avatar')">Desequipar</button>`
-  :`<button class="primary" style="width:100%" ${featLocked||u.level<e.unlockLevel?'disabled':''} onclick="buyEquip('${e.id}')">${e.price&&!isPro()&&!owned?'🪙 '+e.price+' · Comprar e equipar':isPro()&&e.price?'Equipar (Grátis no PRO)':'Equipar'}</button>`}
-  <button onclick="closeModal()">Fechar</button>`);
+  const cantAfford=e.price>0 && !isPro() && !owned && u.coins<e.price;
+  let action='';
+  if(featLocked) action=`<span class="drawerLocked">${ic('lock',15)} Conquista</span>`;
+  else if(levelLocked) action=`<span class="drawerLocked">${ic('lock',15)} Nv ${e.unlockLevel}</span>`;
+  else if(equipped && e.price===0) action=`<span class="drawerLocked" style="color:var(--sage)">Equipado</span>`;
+  else if(equipped) action=`<button onclick="drawerUnequip('${slot}','${ctx}')">Desequipar</button>`;
+  else if(owned || isPro()) action=`<button class="primary" onclick="drawerEquip('${slot}','${e.id}','${ctx}')">Equipar${isPro()&&e.price?' (Grátis no PRO)':''}</button>`;
+  else action=`<button class="goldBtn" onclick="drawerEquip('${slot}','${e.id}','${ctx}')">${ic('coin',15)} ${e.price} · Comprar e equipar</button>`;
+  return `${drawerHeadHTML(esc(D.SLOT_LABEL[slot])+(e.legendary?' · Lendária':''), esc(e.name))}
+  <div class="drawerBody">
+    <div class="drawerPreview">${AV.avatarSVG(Object.assign({},preview,{classId:u.classId}),u.level,150)}<p class="small" style="color:var(--gold);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:6px 0 0">Prévia no avatar</p></div>
+    <div style="display:flex;gap:10px;margin-top:12px;align-items:flex-start">
+      <span style="flex:none;width:48px;height:48px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:${e.color&&e.color!=='transparent'?e.color:'var(--muted)'}">${ic('gem',26)}</span>
+      <div style="min-width:0"><p class="small" style="margin:0">${esc(e.blurb)}</p>
+      <p class="small" style="margin:6px 0 0">${e.gear?`<span class="pill" style="background:var(--card2);color:var(--gold);border:1px solid var(--line)">${esc(e.gear)}</span> `:''}${e.premium?`<span class="pill">Premium</span> `:''}${e.legendary?`<span class="pill">Lendária (${e.legendary==='feat'?'conquista':'moedas'})</span>`:''}</p></div>
+    </div>
+    ${e.achievement?`<p class="small" style="margin-top:10px"><b class="gold">Conquista: ${esc(ach?ach.name:e.achievement)}</b><br><span class="muted">${esc(ach?ach.desc:'')}</span><br><b class="${featLocked?'muted':'sage'}">${featLocked?'Ainda não conquistada':'Conquistada'}</b></p>`
+    :`<p class="small gold" style="margin-top:10px"><b>${levelLocked?'Desbloqueia no nível '+e.unlockLevel+' (você está no '+u.level+')':owned?'Você já tem esta peça.':equipped?'Equipado agora no personagem.':isPro()?'Grátis no PRO':e.price===0?'Grátis':e.price+' moedas · você tem '+u.coins}</b></p>
+    ${cantAfford?`<p class="small muted">Faltam ${e.price-u.coins} moedas — conclua missões para ganhar.</p>`:''}`}
+  </div>
+  <div class="drawerFoot">${action}<button onclick="closeDrawer()">Fechar</button></div>`;
 }
-function buyEquip(id){
-  const e=D.EQUIPMENT.find(x=>x.id===id), u=state.user;
+function openEquipDrawer(slot,id,ctx){ openDrawer(equipDrawerHTML(slot,id,ctx||'backpack')); }
+function equipPreview(slot,id){ openEquipDrawer(slot,id,'shop'); }
+function drawerEquip(slot,id,ctx){
+  const e=D.EQUIPMENT.find(x=>x.id===id); if(!e) return; const u=state.user;
   if(e.legendary==='feat' && !(u.achievements||[]).includes(e.achievement)){ alert('Essa peça lendária só libera com a conquista.'); return; }
   if(u.level<e.unlockLevel){ alert('Requer nível '+e.unlockLevel+'.'); return; }
-  if(e.price>0 && !isPro() && !u.avatar.owned.includes(id)){
+  if(e.price>0 && !isPro() && !(u.avatar.owned||[]).includes(id)){
     if(u.coins<e.price){ alert('Faltam '+(e.price-u.coins)+' moedas — conclua missões para ganhar.'); return; }
     u.coins-=e.price; u.avatar.owned.push(id);
   }
-  u.avatar[e.slot]=id; if(!u.avatar.owned.includes(id)) u.avatar.owned.push(id);
-  saveDB(); syncProfileToSupabase(); closeModal(); alert('Você comprou e equipou: '+e.name+'!'); go('avatar');
+  u.avatar[e.slot]=id; if(!(u.avatar.owned||[]).includes(id)) u.avatar.owned.push(id);
+  saveDB(); syncProfileToSupabase(); closeDrawer();
+  if(ctx==='shop'){ shopModal(slot); return; }
+  go('backpack');
 }
+function drawerUnequip(slot,ctx){ state.user.avatar[slot]=D.SLOT_DEFAULTS[slot]; saveDB(); syncProfileToSupabase(); closeDrawer(); if(ctx==='shop'){ shopModal(slot); return; } go('backpack'); }
+function buyEquip(id){ const e=D.EQUIPMENT.find(x=>x.id===id); if(e) drawerEquip(e.slot,id,'shop'); }
+// Gaveta do loot: bônus à mostra e botão Usar/Equipar no rodapé.
+function openLootDrawer(idx){
+  const u=state.user, l=u.loot[idx]; if(!l) return;
+  const def=D.LOOT.find(x=>x.id===l.lootId);
+  const equipKind=l.kind==='xp_boost_next'||l.kind==='boss_damage';
+  const col=RARITY_COLOR[l.rarity||'comum']||'#a39c8d';
+  openDrawer(`${drawerHeadHTML('Loot · Capítulo '+(l.chapter||''), esc(l.name))}
+  <div class="drawerBody">
+    <div class="drawerPreview"><span style="color:${col}">${ic('gem',44)}</span><p class="small" style="color:var(--gold);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:6px 0 0">Item de loot</p></div>
+    <p class="small muted" style="margin-top:10px">Capítulo ${l.chapter||''} · <span style="color:${col};font-weight:700">${esc(l.rarity||'')}</span></p>
+    <p>${esc(def?def.desc:(l.bonus||''))}</p>
+    <p class="gold"><b>Bônus: ${esc(l.bonus||'')}</b></p>
+    ${l.used?'<p><span class="pill">Usado</span></p>':''}
+  </div>
+  <div class="drawerFoot">${l.used?'<button disabled>Já usado</button>':`<button class="primary" onclick="useLootFromDrawer(${idx})">${equipKind?'Equipar':'Usar'}</button>`}<button onclick="closeDrawer()">Fechar</button></div>`);
+}
+function useLootFromDrawer(idx){ closeDrawer(); useLoot(idx); }
 // ---------- Mochila ----------
+function gearFilterBarHTML(onRefresh){
+  const u=state.user;
+  const allItems=D.SLOTS.flatMap(s=>itemsForSlotClass(s,u.classId));
+  const colors=[...new Set(allItems.map(e=>e.color).filter(c=>c&&c!=='transparent'))];
+  return `<div class="row"><button onclick="state.shopFilter='all';${onRefresh}">Todas</button><button onclick="state.shopFilter='free';${onRefresh}">Grátis</button><button onclick="state.shopFilter='premium';${onRefresh}">Premium</button><button onclick="state.shopFilter='legendary';${onRefresh}">Lendárias</button></div>
+  <div class="row"><span class="small muted">Cor:</span><button onclick="state.shopColor=null;${onRefresh}">Tudo</button>${colors.slice(0,8).map(c=>`<button onclick="state.shopColor='${c}';${onRefresh}" style="background:${c};width:22px;height:22px;border-radius:50%;padding:0;border:2px solid ${state.shopColor===c?'var(--gold)':'var(--line)'}" title="${c}"></button>`).join('')}</div>
+  <div class="row"><span class="small muted">Tipo:</span><button onclick="state.shopType=null;${onRefresh}">Tudo</button><button onclick="state.shopType='armor';${onRefresh}">Armadura</button><button onclick="state.shopType='robe';${onRefresh}">Roupão</button><button onclick="state.shopType='light';${onRefresh}">Traje leve</button><button onclick="state.shopType='outros';${onRefresh}">Outros</button></div>
+  <div class="row"><span class="small muted">Nível:</span><button onclick="state.shopLevel=null;${onRefresh}">Tudo</button><button onclick="state.shopLevel='1-5';${onRefresh}">Nv 1–5</button><button onclick="state.shopLevel='6-10';${onRefresh}">Nv 6–10</button><button onclick="state.shopLevel='11-15';${onRefresh}">Nv 11–15</button><button onclick="state.shopLevel='16-20';${onRefresh}">Nv 16–20</button></div>`;
+}
 function viewBackpack(){
   const u=state.user;
-  const sel=state.selectedEquip?D.EQUIPMENT.find(e=>e.id===state.selectedEquip):null;
   const ready=u.loot.filter(l=>!l.used).length;
-  return `<div class="card"><h3>🎒 Mochila</h3><div class="row"><button class="${state.filter==='Loot'?'chip goldOn':''}" onclick="state.filter='Loot';state.selectedEquip=null;go('backpack')">Itens de loot (${ready})</button><button class="${state.filter==='Equipamentos'?'chip goldOn':''}" onclick="state.filter='Equipamentos';go('backpack')">Equipamentos (${(u.avatar.owned||[]).length})</button></div>
-  <div class="avatarWrap">${avatarSVG(u,150)}<p class="muted small">${esc(u.heroName)} · Nível ${u.level} · 🪙 ${u.coins} · ⭐ ${u.totalXp} XP</p></div>
+  return `<div class="card"><h3>${ic('backpack',20)} Mochila</h3><div class="row"><button class="${state.filter==='Loot'?'chip goldOn':''}" onclick="state.filter='Loot';go('backpack')">Itens de loot (${ready})</button><button class="${state.filter==='Equipamentos'?'chip goldOn':''}" onclick="state.filter='Equipamentos';go('backpack')">Equipamentos (${(u.avatar.owned||[]).length})</button></div>
+  <div class="avatarWrap">${avatarSVG(u,150)}<p class="muted small">${esc(u.heroName)} · Nível ${u.level} · ${ic('coin',13)} ${u.coins} · ${ic('star',13)} ${u.totalXp} XP</p></div>
   ${state.filter==='Loot'?`
     ${u.pendingXpBoost?`<p class="small gold">Equipado: Impulso ativo: próxima missão +${u.pendingXpBoost}% de XP</p>`:''}
     <p class="small muted">${ready} prontos para usar · ${u.loot.filter(l=>l.used).length} já usados</p>
     <div class="row"><button onclick="state.lootFilter='all';go('backpack')">Todos</button><button onclick="state.lootFilter='ready';go('backpack')">Prontos para usar</button><button onclick="state.lootFilter='used';go('backpack')">Já usados</button></div>
-    ${u.loot.filter(l=>!state.lootFilter||state.lootFilter==='all'||(state.lootFilter==='ready'?!l.used:l.used)).map((l,i)=>`<div class="exRow"><span><b>${esc(l.name)}</b><br><span class="muted small">Capítulo ${l.chapter||''} · ${esc(l.rarity||'')} · Bônus: ${esc(l.bonus||'')}</span></span>${l.used?'<span class="pill">Usado</span>':`<button onclick="useLoot(${u.loot.indexOf(l)})">Usar</button>`}</div>`).join('')||'<p class="muted">Sua mochila está vazia. Complete missões e feitos do capítulo — os itens caem aqui, prontos para usar.</p>'}
-    <p class="small muted">Toque em Usar: XP, moedas, impulso ou dano extra no boss.</p>`:`
-    ${sel?`<div class="card"><div class="previewDrawer"><div>${AV.avatarSVG(Object.assign({},u.avatar,{[sel.slot]:sel.id,classId:u.classId}),u.level,120)}</div><div><b>${esc(sel.name)}</b><p class="small muted">${esc(sel.blurb)}</p></div></div>
-    <button class="primary" style="width:100%" onclick="equipFromBackpack('${sel.id}')">Equipar</button>
-    <button onclick="state.selectedEquip=null;go('backpack')">Fechar prévia</button></div>`:''}
-    <p class="small muted">Toque numa peça para equipar ou comprar — muda no avatar na hora.${isPro()?' Seu plano PRO libera todas as peças: equipe qualquer uma sem gastar moedas, enquanto o plano estiver ativo.':''}</p>
-    ${D.SLOTS.map(s=>{ const items=itemsForSlotClass(s,u.classId); const eq=u.avatar[s];
+    ${u.loot.filter(l=>!state.lootFilter||state.lootFilter==='all'||(state.lootFilter==='ready'?!l.used:l.used)).map((l,i)=>`<div class="exRow"><span onclick="openLootDrawer(${u.loot.indexOf(l)})" style="cursor:pointer"><b>${esc(l.name)}</b><br><span class="muted small">Capítulo ${l.chapter||''} · ${esc(l.rarity||'')} · Bônus: ${esc(l.bonus||'')}</span></span>${l.used?'<span class="pill">Usado</span>':`<button onclick="useLoot(${u.loot.indexOf(l)})">Usar</button>`}</div>`).join('')||'<p class="muted">Sua mochila está vazia. Complete missões e feitos do capítulo — os itens caem aqui, prontos para usar.</p>'}
+    <p class="small muted">Toque num item para ver o bônus e usar/equipar na gaveta lateral.</p>`:`
+    <p class="small muted">Toque numa peça para ver a prévia no avatar e equipar ou comprar — muda na hora.${isPro()?' Seu plano PRO libera todas as peças: equipe qualquer uma sem gastar moedas, enquanto o plano estiver ativo.':''}</p>
+    ${gearFilterBarHTML("go('backpack')")}
+    ${D.SLOTS.map(s=>{ const items=applyShopFilters(itemsForSlotClass(s,u.classId).slice().sort((a,b)=>a.unlockLevel-b.unlockLevel||a.price-b.price)); const eq=u.avatar[s];
+      if(!items.length) return '';
       return `<h4>${D.SLOT_LABEL[s]} — Equipado: ${eq&&D.EQUIPMENT.find(e=>e.id===eq)?esc(D.EQUIPMENT.find(e=>e.id===eq).name):'vazio'}</h4>
-      <div class="carousel">${items.slice(0,24).map(e=>`<div class="missionCard" onclick="state.selectedEquip='${e.id}';go('backpack')" style="cursor:pointer"><b>${esc(e.name)}</b>${e.legendary?' 👑':''}${e.premium?' ✨':''}<br><span class="small muted">${e.price?e.price+' 🪙':'Grátis'}${u.avatar[s]===e.id?' · Equipado':''}${(u.avatar.owned||[]).includes(e.id)?' · Seu':''}</span></div>`).join('')}</div>`; }).join('')}
+      <div class="carousel">${items.map(e=>`<div class="missionCard" onclick="openEquipDrawer('${s}','${e.id}','backpack')" style="cursor:pointer"><b>${esc(e.name)}</b>${e.legendary?' '+ic('crown',12):''}${e.premium?' '+ic('sparkles',12):''}<br><span class="small muted">${e.price?e.price+' '+ic('coin',12):'Grátis'}${u.avatar[s]===e.id?' · Equipado':''}${(u.avatar.owned||[]).includes(e.id)?' · Seu':''}</span></div>`).join('')}</div>`; }).join('')}
     <button onclick="go('avatar')">Ver guarda-roupa</button>`}
   </div>`;
 }
-function equipFromBackpack(id){ const e=D.EQUIPMENT.find(x=>x.id===id); if(!e) return; const u=state.user;
-  if(e.legendary==='feat' && !(u.achievements||[]).includes(e.achievement)){ alert('Essa peça lendária só libera com a conquista.'); return; }
-  if(u.level<e.unlockLevel){ alert('Requer nível '+e.unlockLevel+'.'); return; }
-  if(e.price>0 && !isPro() && !(u.avatar.owned||[]).includes(id)){ if(u.coins<e.price){ alert('Moedas insuficientes.'); return; } u.coins-=e.price; u.avatar.owned.push(id); }
-  state.user.avatar[e.slot]=id; if(!state.user.avatar.owned.includes(id)) state.user.avatar.owned.push(id);
-  saveDB(); syncProfileToSupabase(); state.selectedEquip=null; go('backpack');
-}
+function equipFromBackpack(id){ const e=D.EQUIPMENT.find(x=>x.id===id); if(e) drawerEquip(e.slot,id,'backpack'); }
 function useLoot(i){ const u=state.user, l=u.loot[i]; if(!l||l.used) return; l.used=true; l.usedMonth=new Date().toISOString().slice(0,7);
   if(l.kind==='xp_flat'){ u.totalXp+=l.value||0; alert('+'+(l.value||0)+' XP aplicado!'); }
   else if(l.kind==='coins_flat'){ u.coins+=l.value||0; alert('+'+(l.value||0)+' moedas aplicadas!'); }
@@ -902,7 +1137,7 @@ function useLoot(i){ const u=state.user, l=u.loot[i]; if(!l||l.used) return; l.u
   const lv=levelFromXp(u.totalXp); u.level=lv.level;
   saveDB(); syncProfileToSupabase(); go('backpack');
 }
-function unequip(s){ state.user.avatar[s]=D.SLOT_DEFAULTS[s]; saveDB(); syncProfileToSupabase(); go('backpack'); }
+function unequip(s){ state.user.avatar[s]=D.SLOT_DEFAULTS[s]; saveDB(); syncProfileToSupabase(); closeDrawer(); go(state.tab==='avatar'?'avatar':'backpack'); }
 // ---------- Configurações / IA ----------
 function viewSettings(){
   const u=state.user;
@@ -910,7 +1145,7 @@ function viewSettings(){
   <p class="small muted">Plano atual: <b>${isPro()?'FitRPG PRO':'Gratuito'}</b> · <button onclick="state.panelView='pro';go('painel')">Ver planos PRO</button></p>
   <div class="card"><h3>Contas de teste</h3>
   <p class="small muted">Duas contas liberadas para testar tudo: Mah e Ramiro Jr. O progresso fica salvo separado, e os dois se enxergam na Social: treino conjunto, PvP e rankings com os números reais de cada um.</p>
-  ${D.TEST_ACCOUNTS.map(a=>{ const acc=db.users[a.email]; return `<div class="exRow"><span><b>${esc(a.heroName)}</b> · ${esc(a.code)}<br><span class="muted small">Nível ${acc?acc.level:1} · ${acc?acc.totalXp:0} XP · ${acc?acc.coins:0} 🪙 · PRO</span></span>${a.email===u.email?'<span class="pill sage">Ativa agora</span>':`<button onclick="switchTestAccount('${a.email}')">Entrar nesta conta</button>`}</span></div>`; }).join('')}</div>
+  ${D.TEST_ACCOUNTS.map(a=>{ const acc=db.users[a.email]; return `<div class="exRow"><span><b>${esc(a.heroName)}</b> · ${esc(a.code)}<br><span class="muted small">Nível ${acc?acc.level:1} · ${acc?acc.totalXp:0} XP · ${acc?acc.coins:0} ${ic('coin',13)} · PRO</span></span>${a.email===u.email?'<span class="pill sage">Ativa agora</span>':`<button onclick="switchTestAccount('${a.email}')">Entrar nesta conta</button>`}</span></div>`; }).join('')}</div>
   <div class="card"><h3>Conta e sincronização</h3>
   <p class="small"><span style="color:var(--sage)">●</span> Perfil salvo ${MODE==='supabase'?'no Supabase (compartilhado)':'neste aparelho (modo local)'}</p>
   <p class="small muted">Progresso, avatar e treinos salvos na sua conta — continuam em qualquer dispositivo.</p>
@@ -934,7 +1169,7 @@ function exportBackup(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='fitrpg-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
 }
 function aiTrainer(){
-  showModal(`<h3>🤖 Treinador IA — versão de teste</h3><p class="small muted">Nesta versão gratuita, o treino é gerado por regras locais (sem API paga). O serviço de IA real é um plug-in posterior.</p>
+  showModal(`<h3>${ic('sparkles',20)} Treinador IA — versão de teste</h3><p class="small muted">Nesta versão gratuita, o treino é gerado por regras locais (sem API paga). O serviço de IA real é um plug-in posterior.</p>
   <p><b>1 · Objetivo e foco</b></p>
   <label class="small muted">Seu objetivo</label><input id="aiGoal" placeholder="Ex.: ganhar massa muscular / perder gordura / força">
   <p class="small muted">Grupos musculares para priorizar (até 3)</p>
@@ -1003,6 +1238,8 @@ function routineEditorModal(idx){
 }
 function edSearchEx(q){
   const el=$('#edSearchRes'); if(!el) return;
+  q=(q||'').trim();
+  if(!q){ el.innerHTML='<p class="small muted">Digite para buscar.</p>'; return; }
   const list=D.EXERCISES.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())).slice(0,10);
   el.innerHTML=list.map(e=>`<div class="exRow"><span>${esc(e.name)}</span><button onclick="addEdExercise('${e.id}')">Adicionar</button></div>`).join('');
 }
@@ -1019,23 +1256,6 @@ function saveRoutine(idx){
 function deleteRoutine(idx){
   showModal(`<h3>Excluir esta rotina?</h3><div class="row"><button class="primary" onclick="state.user.routines.splice(${idx},1);saveDB();closeModal();go('treino')">Sim, excluir</button><button onclick="closeModal()">Voltar</button></div>`);
 }
-function removeSet(ei){ const ex=state.mission.exercises[ei]; ex.sets.pop(); go('treino'); }
-function discardMission(){
-  showModal(`<h3>Descartar sem XP?</h3><div class="row"><button class="primary" onclick="state.mission=null;closeModal();go('treino')">Sim, descartar</button><button onclick="closeModal()">Voltar</button></div>`);
-}
-function startRest(sec){ state.restLeft=sec; state.restDone=false; const el=$('#restClock'); if(el) el.textContent=fmtRest(sec); const ring=$('#restRing'); if(ring) ring.classList.remove('done'); startRestTimer(); }
-function startRestTimer(){
-  clearInterval(state.restTimer);
-  state.restTimer=setInterval(()=>{ if(state.restPaused||state.restDone) return; state.restLeft--; const el=$('#restClock'); if(el) el.textContent=fmtRest(Math.max(0,state.restLeft));
-    if(state.restLeft<=0){ state.restDone=true; clearInterval(state.restTimer);
-      if(navigator.vibrate) navigator.vibrate([220,90,220]);
-      try{ if(Notification && Notification.permission==='granted') new Notification('Descanso acabou!',{body:'Hora da próxima série.',tag:'fitrpg-rest-timer'}); }catch(e){}
-      const ring=$('#restRing'); if(ring){ ring.classList.add('done'); ring.innerHTML='<span>Vai!</span>'; }
-      const hint=$('#restHint'); if(hint) hint.textContent='Descanso acabou! Hora da próxima série.';
-      const pres=$('#restPresets'); if(pres) pres.innerHTML='<button class="primary" onclick="closeModal()">Vai!</button>';
-    } },1000);
-}
-function saveRestDefault(){ const v=parseInt(($('#restCustom')||{}).value||'',10); if(!v||v<10||v>3600){ alert('Escolha entre 10 e 3600 segundos.'); return; } state.user.restSeconds=v; saveDB(); alert('Padrão salvo: '+fmtRest(v)+'.'); openRest(); }
 function manualFriendsOf(){ return (db.manualFriends && db.manualFriends[state.user.email]) || []; }
 function findUserByKey(key){ return db.users[key] || manualFriendsOf().find(f=>f.email===key) || null; }
 function friendStats(u){
@@ -1243,7 +1463,7 @@ function panelReport(){
 function shiftReportMonth(d){ const base=state.reportMonth?new Date(state.reportMonth+'-01T00:00:00'):new Date(); base.setMonth(base.getMonth()+d); state.reportMonth=`${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,'0')}`; go('painel'); }
 function panelTrainer(){
   const u=state.user;
-  if(!isPro()) return `<div class="card"><h3>Personal trainer IA</h3><p>🔒 <b>Recurso PRO</b></p><p class="muted">O personal trainer de IA monta treinos personalizados para o seu objetivo, sua agenda e seus equipamentos.</p><button class="goldBtn" onclick="state.panelView='pro';go('painel')">FitRPG PRO</button></div>`;
+  if(!isPro()) return `<div class="card"><h3>Personal trainer IA</h3><p>${ic('lock',16)} <b>Recurso PRO</b></p><p class="muted">O personal trainer de IA monta treinos personalizados para o seu objetivo, sua agenda e seus equipamentos.</p><button class="goldBtn" onclick="state.panelView='pro';go('painel')">FitRPG PRO</button></div>`;
   return `<div class="card"><h3>Personal trainer IA</h3><p class="muted">Monte seu plano em 4 passos. A geração roda em segundo plano — pode fechar o app, o plano fica salvo aqui.</p>
   <button class="primary" onclick="aiTrainer()">Criar meu plano</button>
   ${u.aiPlan?`<h4>Seu plano ficou pronto</h4>${u.aiPlan.map(p=>`<div class="card"><b>Dia ${p.day} — ${esc(p.title||'Treino')}</b><p class="small">${(p.exercises||[]).join(' · ')}</p><button onclick="saveAiDayAsRoutine(${p.day})">Salvar dia como rotina</button></div>`).join('')}`:'<p class="muted">Nenhum plano ainda.</p>'}</div>`;
@@ -1288,7 +1508,7 @@ function randomAvatar(){
 function saveAppearance(){ saveDB(); syncProfileToSupabase(); alert('Aparência salva! Sua '+heroWord()+' está pronta para a próxima missão.'); go('avatar'); }
 function switchTestAccount(email){
   if(MODE==='supabase'){ alert('No modo Supabase, saia e entre com a outra conta na tela de login.'); return; }
-  sessionStorage.setItem(SES_KEY,email); state.user=db.users[email]; enterApp();
+  sessionStorage.setItem(SES_KEY,email); state.user=applyTestUnlock(db.users[email]); if(state.user.avatar) state.user.avatar=AV.normalizeAvatar(state.user.avatar); saveDB(); enterApp();
 }
 function toggleAiMuscle(btn,m){ const s=state.aiSel; const i=s.muscles.indexOf(m); if(i>=0){ s.muscles.splice(i,1); btn.classList.remove('on'); } else { if(s.muscles.length>=3){ alert('Escolha até 3 grupos musculares.'); return; } s.muscles.push(m); btn.classList.add('on'); } }
 function setAiDays(btn,d){ state.aiSel.days=d; [...document.querySelectorAll('#aiDaysRow .chip')].forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }

@@ -37,14 +37,15 @@
 
   <div id="main" class="hidden">
     <header class="row between">
-      <div class="row"><img class="logoHeader logoDark" src="assets/logo-header-dark.png" alt="FitRPG" width="620" height="230"><img class="logoHeader logoLight" src="assets/logo-header-light.png" alt="FitRPG" width="620" height="230"> <span class="pill">TESTE</span></div>
-      <div class="row"><button id="backpackBtn" onclick="go('backpack')">🎒 Mochila</button><button onclick="go('settings')" aria-label="Configurações">⚙️</button></div>
+      <div class="row"><button class="logoBtn" onclick="go('home')" aria-label="FitRPG — Início"><img class="logoHeader logoDark" src="assets/logo-header-dark.png" alt="FitRPG"><img class="logoHeader logoLight" src="assets/logo-header-light.png" alt="FitRPG"></button> <span class="pill">TESTE</span></div>
+      <div class="row"><button id="backpackBtn" onclick="go('backpack')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0v3H6z"/><path d="M4 11h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 11V7"/></svg> Mochila</button><button class="gearBtn" onclick="go('settings')" aria-label="Configurações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button></div>
     </header>
     <div id="view"></div>
     <nav class="tabs" id="tabs"></nav>
   </div>
 </div>
 <div id="modalRoot"></div>
+<div id="drawerRoot"></div>
 <script src="app.js"></script>
 </body>
 </html>

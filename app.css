@@ -34,7 +34,16 @@ input,select{font:inherit;background:var(--card);color:var(--text);border:1px so
 .avatarBox{font-family:monospace;white-space:pre;line-height:1;text-align:center;font-size:14px}
 /* Logo oficial — fundo transparente, troca conforme o tema */
 .logoImg{width:min(320px,80vw);height:auto;display:block;margin:0 auto}
-.logoHeader{width:150px;height:auto;display:block}
+/* Logo do cabeçalho: mesma do protótipo (h-9 = 36px de altura, largura auto) */
+.logoHeader{height:36px;width:auto;display:block}
+.logoBtn{background:none;border:0;padding:0;min-height:0;display:flex;align-items:center;cursor:pointer}
+/* Botão da mochila no cabeçalho (protótipo BackpackHeaderButton): pílula
+   compacta com ícone SVG + "Mochila" + selo dourado com a contagem */
+#backpackBtn{position:relative;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:999px;font-weight:700;white-space:nowrap}
+#backpackBtn svg{width:20px;height:20px;color:var(--gold);flex:none}
+#backpackBtn .pill{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+.gearBtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;padding:0;flex:none}
+.gearBtn svg{width:21px;height:21px}
 .logoLight{display:none}
 [data-theme="light"] .logoLight{display:block}
 [data-theme="light"] .logoDark{display:none}
@@ -69,6 +78,42 @@ details.collapse summary::after{content:" ▾";color:var(--gold)}
 /* Gaveta de pré-visualização de equipamento */
 .previewDrawer{display:flex;gap:12px;align-items:flex-start}
 .previewDrawer canvas{width:112px;height:152px;flex:none}
+/* Gaveta lateral (protótipo Backpack.tsx / App.tsx): painel fixo à direita,
+   largura total no celular */
+.drawerOverlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40}
+.drawer{position:fixed;top:0;right:0;height:100dvh;width:min(360px,100%);background:var(--card);border-left:1px solid var(--line);z-index:41;display:flex;flex-direction:column;overflow-y:auto}
+.drawerHead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:16px;border-bottom:1px solid var(--line);flex:none}
+.drawerBody{padding:14px;flex:1}
+.drawerFoot{padding:14px;border-top:1px solid var(--line);flex:none;display:flex;flex-direction:column;gap:8px}
+.drawerFoot button{width:100%}
+.drawerPreview{display:grid;place-items:center;border:1px solid var(--gold);border-radius:12px;background:var(--card2);padding:10px}
+.drawerPreview canvas{width:150px;height:204px}
+.drawerLocked{display:flex;width:100%;align-items:center;justify-content:center;gap:6px;border-radius:10px;padding:10px 14px;min-height:36px;background:var(--card2);color:var(--muted);font-weight:700}
+/* Missão (protótipo Workout.tsx): linhas de série, botão fino de descanso */
+.setRow{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin:6px 0;background:var(--card)}
+.setRow.done{background:var(--sage-dim);border-color:var(--sage)}
+.setRow .num{font-family:Oswald,sans-serif;font-size:18px;width:26px;flex:none;text-align:center;color:var(--muted)}
+.setRow.done .num{color:var(--sage)}
+.setRow input{width:100%;text-align:center;padding:8px 4px}
+.setRow .unit{font-size:12px;color:var(--muted);flex:none}
+.setRow .setField{flex:1;min-width:0}
+.setCheck{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;padding:0}
+.setCheck.done{background:var(--sage);color:var(--sage-ink);border-color:var(--sage)}
+.setCheck svg{width:20px;height:20px}
+.setTrash{width:32px;flex:none;background:none;border:0;color:var(--terra);padding:0;min-height:0}
+.setTrash svg{width:16px;height:16px}
+.restBtn{display:flex;width:100%;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;background:var(--card2);padding:12px 14px;text-align:left;margin:10px 0}
+.restBtn svg{color:var(--sage);flex:none}
+.addSetBtn{display:inline-flex;align-items:center;gap:4px;background:var(--card2);color:var(--sage);font-weight:700;border-radius:8px;padding:6px 12px;margin-top:6px}
+.addSetBtn svg{width:16px;height:16px}
+.exNameBtn{background:none;border:0;padding:0;font-family:Oswald,sans-serif;font-size:18px;text-transform:uppercase;text-decoration:underline dotted;text-underline-offset:4px;color:var(--text);min-height:0;text-align:left}
+.linkBtn{background:none;border:0;padding:4px;color:var(--sage);font-weight:700;min-height:0}
+.linkBtn.muted{color:var(--muted)}
+.backpackWide{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;border:1px solid var(--gold);border-radius:12px;padding:12px;font-weight:700;margin:10px 0;background:var(--card2)}
+.backpackWide svg{color:var(--gold)}
+.searchBox{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px}
+.searchBox svg{color:var(--muted);flex:none}
+.searchBox input{border:0;background:none;padding:10px 0}
 /* Faixa da semana clicável */
 .weekStrip{display:flex;gap:6px}
 .weekStrip .chip{flex:1;text-align:center;padding:8px 2px}
