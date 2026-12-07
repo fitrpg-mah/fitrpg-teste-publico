@@ -28,6 +28,33 @@ for(const tab of ['home','treino','social','painel','historico','avatar','backpa
   assert(view().length>200, tab+' renderizou vazio');
 }
 console.log('ok - 8 telas renderizam');
+// Missão no formato do protótipo: linhas de série, botão fino de descanso,
+// concluir bloqueado até marcar uma série, descartar com confirmação em linha
+S.go('treino');
+S.searchEx('');
+assert(el('#exList').innerHTML.includes('Digite para buscar'), 'busca vazia mostra só a dica');
+S.searchEx('supino');
+assert(el('#exList').innerHTML.includes('Supino reto'), 'busca revela resultados ao digitar');
+S.searchEx('');
+S.startMission(0);
+S.addSet(0);
+assert(view().includes('setRow'), 'missão: linha de série com campos');
+assert(view().includes('Descanso') && view().includes('padrão 1:30'), 'missão: botão fino de descanso');
+assert(view().includes('Adicionar exercício ao treino'), 'missão: adicionar exercício durante o treino');
+assert(view().includes('Concluir missão'), 'missão: botão Concluir missão');
+assert(view().includes('Descartar treino'), 'missão: botão Descartar treino');
+assert(view().includes('Marque pelo menos uma série'), 'missão: concluir bloqueado sem série feita');
+S.toggleSetDone(0,0);
+assert(modal().includes('Descanso') && modal().includes('+30s') && modal().includes('Pausar'), 'marcar série abre o pop-up de descanso');
+S.closeModal();
+S.openEquipDrawer('head','head-elmo-bronze','backpack');
+assert(cache['#drawerRoot'].innerHTML.includes('Prévia no avatar'), 'gaveta de equipamento com prévia');
+S.closeDrawer();
+S.askDiscard();
+assert(view().includes('Descartar sem XP?'), 'descartar pede confirmação em linha');
+S.cancelDiscard();
+assert(view().includes('Descartar treino'), 'cancelar o descarte volta à missão');
+console.log('ok - missão no formato do protótipo (séries, descanso, concluir, descartar, gaveta)');
 // Social: ranking + conjunto
 S.go('social');
 console.log('ok - social base');
