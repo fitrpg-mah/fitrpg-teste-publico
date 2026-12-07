@@ -143,8 +143,13 @@ details.collapse summary::after{content:" ▾";color:var(--gold)}
 .guideBtns{display:flex;gap:8px;justify-content:center;margin:8px 0}
 .stickWrap{border:1px solid var(--line);border-radius:12px;background:var(--card2);padding:6px}
 /* Quadrados de golpe no boss */
-.hitSq{display:inline-block;width:16px;height:16px;border:1px solid var(--terra);border-radius:3px;margin-right:4px;vertical-align:middle}
-.hitSq.done{background:var(--terra)}
+.hitSq{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid var(--terra);border-radius:4px;margin-right:4px;vertical-align:middle;color:var(--muted)}
+.hitSq.done{background:var(--terra);color:#fff}
+.hitSq svg{width:11px;height:11px}
+.questIcon{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--card2);margin-bottom:6px}
+.questIcon svg{width:18px;height:18px}
+.lootIcon{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--card2)}
+.lootIcon svg{width:16px;height:16px}
 /* Grade de 4 estatísticas do herói */
 .statGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .statGrid button{border:1px solid var(--line);border-radius:12px;background:var(--card2);padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}

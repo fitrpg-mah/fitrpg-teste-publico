@@ -87,6 +87,45 @@ const ICONS={
  chevR:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
  star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/></svg>',
  skip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l9 7-9 7z"/><path d="M19 5v14"/></svg>',
+ // --- Ícones do protótipo (components.tsx) que faltavam: usados pelos itens de loot/equipamento e pelas telas ---
+ target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
+ chain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+ potion:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v6.34L4.72 18.1A2 2 0 0 0 6.51 21h10.98a2 2 0 0 0 1.79-2.9L14 8.34V2"/><path d="M8.5 2h7"/><path d="M7.2 15h9.6"/></svg>',
+ chest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 6.5 0 0 1 18 0"/><path d="M3 10v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9"/><path d="M3 13h18"/><path d="M10 13v3a2 2 0 0 0 4 0v-3"/></svg>',
+ key:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9.5-9.5"/><path d="m16 7 3 3"/></svg>',
+ feather:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" x2="2" y1="8" y2="22"/><line x1="17.5" x2="9" y1="15" y2="15"/></svg>',
+ heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>',
+ shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
+ bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+ scale:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>',
+ globe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>',
+ moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+ sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
+ pencil:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>',
+ ring:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="15" r="5.5"/><path d="m8.8 10.8 3.2-5.3 3.2 5.3"/><path d="M9.5 5.5h5"/></svg>',
+ bandage:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="4" y="7" rx="5" transform="rotate(-45 12 12)"/><path d="M12 10.5h.01"/><path d="M14.5 13h.01"/><path d="M9.5 11h.01"/><path d="M12 13.5h.01"/></svg>',
+ book:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
+ helm:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6a7 7 0 0 1 14 0v6"/><path d="M3 20h18"/><path d="M12 7v7"/><path d="M9.5 20v-3.5h5V20"/></svg>',
+ hood:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a8 8 0 0 1 8 8c0 3.2-1.1 5.4-2.3 7.3C15.9 16.7 14 16 12 16s-3.9.7-5.7 2.3C5.1 16.4 4 14.2 4 11a8 8 0 0 1 8-8z"/><circle cx="12" cy="11" r="3.2"/></svg>',
+ hat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 6.5 14.5c1.8.8 3.6 1.2 5.5 1.2s3.7-.4 5.5-1.2L12 3Z"/><path d="M12 9.5a2.2 2.2 0 0 1 2.2 2.2"/><path d="M3 19.5c3-1.3 6-2 9-2s6 .7 9 2c-3 1.3-6 2-9 2s-6-.7-9-2z"/></svg>',
+ diadem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c0-5 3.6-9 8-9s8 4 8 9"/><path d="M3 18h18"/><circle cx="12" cy="13.5" r="1.3"/><path d="M6.5 12.5h.01"/><path d="M17.5 12.5h.01"/></svg>',
+ armor:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5 4.8 8 7 11.5V21h10v-9.5L19.2 8 17.5 3.5A8.5 8.5 0 0 1 12 5a8.5 8.5 0 0 1-5.5-1.5z"/><path d="M7 15.5h10"/></svg>',
+ robe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5V6l3.5 3.5-2 1.8V21H8v-9.7L6 9.5 9.5 6z"/><path d="M8 15h8"/></svg>',
+ cape:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8l.8 2.7C18 10 18.7 15 18.8 20.5H5.2C5.3 15 6 10 7.2 6.2z"/><path d="M8 3.5a4 2.2 0 0 0 8 0"/></svg>',
+ axe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 12.5-8 8a2.12 2.12 0 1 1-3-3l8-8"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/></svg>',
+ bow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5c5.5 4.5 5.5 12.5 0 17"/><path d="M5.5 3.5v17"/><path d="M5.5 12H19"/><path d="m15.5 8 4 4-4 4"/><path d="M19 12l2-1.5M19 12l2 1.5"/></svg>',
+ dagger:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5 5.6 14 16.5 3.1a2.05 2.05 0 0 1 2.9 0l1.5 1.5a2.05 2.05 0 0 1 0 2.9L10 18.4z"/><path d="m13 7 4 4"/><path d="M3 21l2.5-2.5"/></svg>',
+ mace:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="8.5" r="3.8"/><path d="M13 12.5 4.5 21"/><path d="M15.5 4.7V2.5"/><path d="M19.3 8.5h2.2"/><path d="m18.2 5.8 1.6-1.6"/><path d="m12.8 5.8-1.6-1.6"/></svg>',
+ staff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21 14.5 11.5"/><circle cx="17" cy="7" r="3.5"/><path d="M17 3.5v-1"/></svg>',
+ wand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 19 9.5-9.5"/><path d="M16.5 3.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/><path d="M19.5 12.5h.01"/><path d="M12 19.5h.01"/></svg>',
+ lute:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="14.5" r="5.5"/><circle cx="9.5" cy="14.5" r="1.6"/><path d="m13.3 10.7 6.2-6.2"/><path d="m17.5 2.5 4 4"/><path d="M21.5 2.5v4h-4"/></svg>',
+ orb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="6"/><path d="M9.5 15.2 8.5 21h7L14.5 15.2"/><path d="M7 21h10"/></svg>',
+ amulet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3 12 10.5 16.5 3"/><circle cx="12" cy="15" r="4.5"/><circle cx="12" cy="15" r="1.2"/></svg>',
+ barbell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h19"/><path d="M6.5 8v8"/><path d="M10 5.5v13"/><path d="M14 5.5v13"/><path d="M17.5 8v8"/></svg>',
+ chevL:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+ info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
+ heartPulse:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.2 12h6.3l.5-1 2 4.5 2-7 1.5 3.5h5.3"/></svg>',
+ routines:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>',
 };
 // Ícone em linha com tamanho fixo (estilo Lucide do protótipo, nunca emoji).
 function ic(n,s){ const svg=ICONS[n]||''; return svg.replace('<svg ', '<svg width="'+(s||16)+'" height="'+(s||16)+'" '); }
@@ -136,17 +175,17 @@ function defaultProfile(acc){
   return applyTestUnlock(p);
 }
 function loadDB(){
-  try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const parsed=JSON.parse(raw); Object.values(parsed.users||{}).forEach(u=>{ if(u && u.avatar) u.avatar=AV.normalizeAvatar(u.avatar); applyTestUnlock(u); }); return parsed; } }catch(e){}
-  const db={users:{},friendships:{},joint:[],manualFriends:{}};
+  try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const parsed=JSON.parse(raw); Object.values(parsed.users||{}).forEach(u=>{ if(u && u.avatar) u.avatar=AV.normalizeAvatar(u.avatar); applyTestUnlock(u); }); if(!parsed.friendRequests) parsed.friendRequests=[]; return parsed; } }catch(e){}
+  const db={users:{},friendships:{},joint:[],manualFriends:{},friendRequests:[]};
   D.TEST_ACCOUNTS.forEach(a=>{ db.users[a.email]=defaultProfile(a); });
   db.friendships['mah@fitrpg.teste']=['ramiro@fitrpg.teste'];
   db.friendships['ramiro@fitrpg.teste']=['mah@fitrpg.teste'];
   localStorage.setItem(LS_KEY,JSON.stringify(db)); return db;
 }
-let db = MODE==='local' ? loadDB() : {users:{},friendships:{},joint:[],manualFriends:{}};
+let db = MODE==='local' ? loadDB() : {users:{},friendships:{},joint:[],manualFriends:{},friendRequests:[]};
 if(!db.manualFriends) db.manualFriends={};
 function saveDB(){ if(MODE==='local') localStorage.setItem(LS_KEY,JSON.stringify(db)); }
-const state={user:null,tab:'home',mission:null,confirmDiscard:false,restTimer:null,restLeft:0,restTotal:0,restEndsAt:0,restPhase:'idle',restPaused:false,restDone:false,restShowSettings:false,restMsg:'',filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null};
+const state={user:null,tab:'home',mission:null,confirmDiscard:false,restTimer:null,restLeft:0,restTotal:0,restEndsAt:0,restPhase:'idle',restPaused:false,restDone:false,restShowSettings:false,restMsg:'',filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null,pendingIn:[],pendingOut:[]};
 
 // ---------- Auth ----------
 function quickLogin(who){ const a=D.TEST_ACCOUNTS.find(x=>x.email.startsWith(who)); $('#email').value=a.email; $('#password').value=a.password; login(); }
@@ -184,7 +223,40 @@ async function loadSupabaseData(id){
   try{ const {data}=await sb.from('measurements').select('*').eq('owner',id).order('date',{ascending:false}); if(data){ u.measurements=data.map(m=>({date:m.date,weight:m.weight_kg!=null?Number(m.weight_kg):null,waist:m.waist_cm!=null?Number(m.waist_cm):null,chest:null,arm:null,thigh:null,hip:null})); } }catch(e){ console.warn('loadSupabaseData measurements falhou', e); }
   try{ const {data}=await sb.from('loot_items').select('*').eq('owner',id); if(data){ u.loot=data.map(l=>{ const def=D.LOOT.find(x=>x.id===l.loot_id); return {lootId:l.loot_id,name:def?def.name:l.loot_id,bonus:def?def.bonus:'',kind:def?def.kind:'',value:def?def.value:0,value2:def?def.value2:0,used:!!l.used}; }); } }catch(e){ console.warn('loadSupabaseData loot_items falhou', e); }
   try{ const {data}=await sb.from('medals').select('*').eq('owner',id); if(data){ u.medals=data.map(m=>({id:m.medal_id,month:m.month,showcase:!!m.showcase})); } }catch(e){ console.warn('loadSupabaseData medals falhou', e); }
-  try{ const {data}=await sb.from('friendships').select('friend_id').eq('user_id',id); if(data && data.length){ const ids=data.map(f=>f.friend_id); const {data:profs}=await sb.from('profiles').select('id,email').in('id',ids); if(profs){ db.friendships[u.email]=profs.map(p=>p.email); } } }catch(e){ console.warn('loadSupabaseData friendships falhou', e); }
+  // Amizades: aceitas + pedidos pendentes, com o perfil REAL de cada amigo
+  // (nível, XP, classe, avatar) e os dados de treino dele (treinos, medalhas,
+  // bosses derrotados) — é isso que alimenta o mini-perfil, o PvP e o ranking.
+  // Mah e Ramiro já nascem como amigos aceitos no seed (status 'accepted').
+  try{
+    const {data}=await sb.from('friendships').select('*').or(`user_id.eq.${id},friend_id.eq.${id}`);
+    if(data){
+      const acceptedIds=[], inReq=[], outReq=[];
+      data.forEach(f=>{
+        const other=f.user_id===id?f.friend_id:f.user_id;
+        if(!f.status || f.status==='accepted') acceptedIds.push(other);
+        else if(f.status==='pending'){ if(f.friend_id===id) inReq.push({id:f.id,fromId:f.user_id}); else outReq.push({id:f.id,toId:f.friend_id}); }
+      });
+      const allIds=[...new Set([...acceptedIds,...inReq.map(r=>r.fromId),...outReq.map(r=>r.toId)])];
+      let profs=[];
+      if(allIds.length){
+        const {data:pr}=await sb.from('profiles').select('*').in('id',allIds); profs=pr||[];
+        profs.forEach(p=>{ if(p.email!==u.email) db.users[p.email]=mapSupabaseProfile(p); });
+        if(acceptedIds.length){
+          const emailOfOwner=oid=>(profs.find(p=>p.id===oid)||{}).email;
+          const {data:wks}=await sb.from('workouts').select('*').in('owner',acceptedIds);
+          (wks||[]).forEach(w=>{ const fu=db.users[emailOfOwner(w.owner)]; if(fu){ (fu.workouts=fu.workouts||[]).push({routineName:w.routine_name,date:(w.date||'').slice(0,10),xp:w.xp||0,volumeKg:Number(w.volume_kg)||0,cardioMin:w.cardio_min||0,cardioKm:Number(w.cardio_km)||0,sets:w.sets||[],bossDamage:w.boss_damage||0,bossDefeated:!!w.boss_defeated,repsTotal:0}); } });
+          const {data:mds}=await sb.from('medals').select('*').in('owner',acceptedIds);
+          (mds||[]).forEach(m=>{ const fu=db.users[emailOfOwner(m.owner)]; if(fu){ (fu.medals=fu.medals||[]).push({id:m.medal_id,month:m.month,showcase:!!m.showcase}); } });
+          const {data:bds}=await sb.from('boss_defeats').select('*').in('owner',acceptedIds);
+          (bds||[]).forEach(d=>{ const fu=db.users[emailOfOwner(d.owner)]; if(fu){ (fu.bossDefeats=fu.bossDefeats||[]).push({bossId:d.boss_id,chapter:d.chapter,cycle:d.cycle,date:(d.defeated_at||'').slice(0,10)}); } });
+        }
+      }
+      const emailOf=fid=>(profs.find(p=>p.id===fid)||{}).email;
+      db.friendships[u.email]=acceptedIds.map(emailOf).filter(Boolean);
+      state.pendingIn=inReq.map(r=>({id:r.id,from:emailOf(r.fromId)})).filter(r=>r.from);
+      state.pendingOut=outReq.map(r=>({id:r.id,to:emailOf(r.toId)})).filter(r=>r.to);
+    }
+  }catch(e){ console.warn('loadSupabaseData friendships falhou', e); }
 }
 async function supabaseInsert(table,row){
   if(!sb) return null;
@@ -201,7 +273,7 @@ function enterApp(){ $('#splash').classList.add('hidden'); $('#main').classList.
 
 // ---------- Navegação ----------
 const TABS=[['home','Início','home'],['treino','Treino','sword'],['social','Social','users'],['painel','Painel','grid'],['historico','Histórico','scroll'],['avatar','Avatar','hero']];
-function renderTabs(){ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="${state.tab===id?'on':''}" onclick="go('${id}')">${ICONS[ic]||''}${id==='treino'&&state.mission?'<span class="dot"></span>':''}${l}</button>`).join(''); updateHeaderBadge(); }
+function renderTabs(){ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="${state.tab===id?'on':''}" onclick="go('${id}')">${ICONS[ic]||''}${id==='treino'&&state.mission?'<span class="dot"></span>':''}${id==='social'&&pendingIncoming().length?'<span class="dot"></span>':''}${l}</button>`).join(''); updateHeaderBadge(); }
 function goPanel(view){ state.panelView=view; go('painel'); }
 function go(tab){ state.tab=tab; renderTabs(); const v=$('#view');
   if(tab==='home') v.innerHTML=viewHome();
@@ -221,12 +293,12 @@ function bossImg(b,cls){ return `<img src="assets/boss-${b.img||b.id}.webp" alt=
 function bossArt(b){ return `<div class="bossArt" onclick="bossModal('${b.id}')" style="cursor:pointer">${bossImg(b)}<p class="muted small" style="padding:4px 8px">Toque para ver a história</p></div>`; }
 function bossModal(id){ const b=D.BOSSES.find(x=>x.id===id); if(!b) return;
   const loot=D.LOOT.find(l=>l.id===b.lootId);
-  showModal(`<h3>${esc(b.name)}</h3><div class="bossArt tall">${bossImg(b)}</div>
+  showModal(`<h3>${ic('skull',18)} ${esc(b.name)}</h3><div class="bossArt tall">${bossImg(b)}</div>
   <p class="muted"><i>${esc(b.epithet||'')}</i></p>
   <p>${esc(b.story)}</p>
   <p class="muted"><i>“${esc(b.taunt)}”</i></p>
-  <div class="grid2"><div class="card"><b>Fraqueza</b><br>${esc(b.weakness)}<br><span class="small muted">+40 de dano com 3+ séries · ${bossDamage(b)} de dano por missão</span></div>
-  <div class="card"><b>Loot</b><br>${esc(b.loot)}<br><span class="small muted">${esc(b.lootBonus||'')}</span></div></div>
+  <div class="grid2"><div class="card"><b>${ic('target',16)} Fraqueza</b><br>${esc(b.weakness)}<br><span class="small muted">+40 de dano com 3+ séries · ${bossDamage(b)} de dano por missão</span></div>
+  <div class="card"><b>${ic('chest',16)} Loot</b><br>${esc(b.loot)}<br><span class="small muted">${esc(b.lootBonus||'')}</span></div></div>
   <p class="small muted">HP ${b.hp} · ${b.pro?'Boss extra PRO':'Capítulo do ciclo'}</p>
   <button class="primary" onclick="closeModal()">Fechar</button>`);
 }
@@ -287,10 +359,10 @@ function viewHome(){
   const volTotal=u.workouts.reduce((a,w)=>a+(w.volumeKg||0),0);
   const recCount=Object.values(u.records||{}).reduce((a,r)=>a+['weight','reps','volume','duration','distance'].filter(k=>(r[k]||0)>0).length,0);
   const quests=[
-    {name:'Primeiro golpe da semana',desc:'Conclua 1 missão',cur:Math.min(weekWorkouts.length,1),tot:1,unit:'',done:weekWorkouts.length>=1},
-    {name:'Ritmo de batalha',desc:'Treine em 3 dias na semana',cur:Math.min(weekDaysSet.size,3),tot:3,unit:' dias',done:weekDaysSet.size>=3},
-    {name:'Não quebre a corrente',desc:'Alcance uma sequência de 2 dias seguidos',cur:Math.min(u.streak,2),tot:2,unit:' dias',done:u.streak>=2},
-    {name:'Golpe final',desc:'Derrote o boss deste capítulo',cur:hitsDone,tot:3,unit:'',done:u.bossHp===0},
+    {name:'Primeiro golpe da semana',desc:'Conclua 1 missão',cur:Math.min(weekWorkouts.length,1),tot:1,unit:'',done:weekWorkouts.length>=1,icon:'sword',color:'var(--accent)'},
+    {name:'Ritmo de batalha',desc:'Treine em 3 dias na semana',cur:Math.min(weekDaysSet.size,3),tot:3,unit:' dias',done:weekDaysSet.size>=3,icon:'calendar',color:'var(--gold)'},
+    {name:'Não quebre a corrente',desc:'Alcance uma sequência de 2 dias seguidos',cur:Math.min(u.streak,2),tot:2,unit:' dias',done:u.streak>=2,icon:'chain',color:'var(--gold)'},
+    {name:'Golpe final',desc:'Derrote o boss deste capítulo',cur:hitsDone,tot:3,unit:'',done:u.bossHp===0,icon:'skull',color:'var(--boss)'},
   ];
   return `
   <div class="card"><div class="row"><div class="avatarWrap">${avatarSVG(u,120)}</div>
@@ -312,21 +384,21 @@ function viewHome(){
     ${bossArt(b)}
     <p style="font-family:Oswald;font-size:20px;text-transform:uppercase;margin:6px 0 0">${esc(b.name)}</p>
     <p class="muted small"><i>${esc(b.epithet||'')}</i></p>
-    <div class="row between"><span>HP ${u.bossHp} / ${b.hp}</span><span>${Math.round(u.bossHp/b.hp*100)}%</span></div>
+    <div class="row between"><span>${ic('heart',14)} HP ${u.bossHp} / ${b.hp}</span><span>${Math.round(u.bossHp/b.hp*100)}%</span></div>
     <div class="bar hp"><i style="width:${u.bossHp/b.hp*100}%"></i></div>
-    <p class="small">${[0,1,2].map(i=>`<span class="hitSq ${i<hitsDone?'done':''}"></span>`).join('')} ${u.bossHp===0?'Boss derrotado! O próximo capítulo começa na semana que vem.':hitsDone+' de 3 golpes dados'}</p>
+    <p class="small">${[0,1,2].map(i=>`<span class="hitSq ${i<hitsDone?'done':''}">${ic('sword',11)}</span>`).join('')} ${u.bossHp===0?'Boss derrotado! O próximo capítulo começa na semana que vem.':hitsDone+' de 3 golpes dados'}</p>
     <p class="small muted">Cada missão tira ${bossDamage(b)} de HP. Faltam ${Math.ceil(u.bossHp/bossDamage(b))} para derrubar este boss. Fraqueza: ${esc(b.weakness)} (+40 com 3+ séries).</p></div>
-    <div class="card"><b>Loot do capítulo ${u.chapter}</b>
-    ${lootSlots.map(s=>{ const claimed=s.slot==='boss'?false:u.lootClaims.includes(wk+'-'+s.slot); const req=s.slot==='first'?'Faça 1 missão na semana':s.slot==='days'?'Treine em 3 dias na semana':'Vença o boss: 3 missões';
-      return `<div class="lootName" onclick="toggleLootDetail('cl-${s.slot}')"><span>${esc(s.item.name)}<br><span class="small muted">${esc(s.item.rarity)}</span></span><span>${claimed?'✓':'›'}</span></div>
+    <div class="card"><b>${ic('chest',16)} Loot do capítulo ${u.chapter}</b>
+    ${lootSlots.map(s=>{ const claimed=s.slot==='boss'?false:u.lootClaims.includes(wk+'-'+s.slot); const req=s.slot==='first'?'Faça 1 missão na semana':s.slot==='days'?'Treine em 3 dias na semana':'Vença o boss: 3 missões'; const col=RARITY_COLOR[s.item.rarity]||'#a39c8d';
+      return `<div class="lootName" onclick="toggleLootDetail('cl-${s.slot}')"><span style="display:flex;gap:8px;align-items:center"><span class="lootIcon" style="color:${claimed?col:'var(--muted)'}">${ic(s.item.icon||'gem',16)}</span><span>${esc(s.item.name)}<br><span class="small" style="color:${col};font-weight:700;text-transform:uppercase">${esc(s.item.rarity)}</span></span></span><span>${claimed?ic('check',14):ic('chevR',14)}</span></div>
       <div id="loot-cl-${s.slot}" class="small muted hidden">Bônus: ${esc(s.item.bonus)}<br><span class="pill ${claimed?'sage':''}">${claimed?'Na mochila':'Bloqueado'}</span> <span class="small">${esc(req)}</span></div>`; }).join('')}
     <p class="small muted">3 itens por capítulo — pegue na mochila.</p></div>
   </div>
   <div class="card"><div class="row between"><b>Semana do capítulo ${u.chapter}</b><span class="small muted">${weekDaysSet.size} dia(s) treinado(s)</span></div>
   <div class="weekCircles">${days.map((d,i)=>{ const ds=d.toISOString().slice(0,10); const isToday=ds===today; const ini=['S','T','Q','Q','S','S','D'][i]; const lbl=isToday?'Hoje':['seg','ter','qua','qui','sex','sáb','dom'][i];
-    return `<div class="weekDay"><button class="circle ${doneDays.has(ds)?'done':''} ${isToday?'today':''}" onclick="state.panelView='calendar';state.panelDay='${ds}';go('painel')">${doneDays.has(ds)?'✓':ini}</button><span class="lbl">${lbl}</span></div>`; }).join('')}</div>
+    return `<div class="weekDay"><button class="circle ${doneDays.has(ds)?'done':''} ${isToday?'today':''}" onclick="state.panelView='calendar';state.panelDay='${ds}';go('painel')">${doneDays.has(ds)?ic('check',13):ini}</button><span class="lbl">${lbl}</span></div>`; }).join('')}</div>
   <p class="small muted">Toque num dia para abrir o calendário.</p></div>
-  <div class="card"><b>Missões da semana</b><div class="carousel">${quests.map(q=>`<div class="missionCard"><b>${esc(q.name)}</b><br><span class="small muted">${esc(q.desc)}</span><br><span class="small">${q.cur}/${q.tot}${q.unit}</span><div class="bar"><i style="width:${Math.round(q.cur/q.tot*100)}%"></i></div>${q.done?'<span class="pill sage">Feita</span>':''}</div>`).join('')}</div><p class="small muted">Deslize para o lado para ver todas.</p></div>
+  <div class="card"><b>Missões da semana</b><div class="carousel">${quests.map(q=>`<div class="missionCard"><span class="questIcon" style="color:${q.color}">${ic(q.icon,18)}</span><b>${esc(q.name)}</b><br><span class="small muted">${esc(q.desc)}</span><br><span class="small">${q.cur}/${q.tot}${q.unit}</span><div class="bar"><i style="width:${Math.round(q.cur/q.tot*100)}%"></i></div>${q.done?'<span class="pill sage">Feita</span>':''}</div>`).join('')}</div><p class="small muted">Deslize para o lado para ver todas.</p></div>
   <details class="collapse"><summary>Últimas batalhas</summary>${u.workouts.slice(-3).reverse().map(w=>`<div class="exRow"><span>${esc(w.routineName||'Treino')}</span><span>+${w.xp} XP · ${fmtKg(w.volumeKg||0)}</span></div>`).join('')||'<p class="muted">Nenhuma missão ainda.</p>'}</details>
   ${u.showcase&&u.showcase.length?`<div class="card"><b>Vitrine de medalhas</b><div class="medalRow">${u.showcase.map(id=>`<span class="medalChip">${ic('trophy',13)} ${esc(medalName(id))}</span>`).join('')}</div></div>`:''}
   ${!isPro()?`<div class="adBox"><p class="small muted">Publicidade</p><p><b>FitRPG PRO:</b> missões ilimitadas, personal trainer de IA e zero anúncios.</p><button onclick="state.panelView='pro';go('painel')">Conhecer o PRO</button></div>`:''}`;
@@ -768,15 +840,27 @@ function equipFrontSVG(tpl,p,c){
 }
 
 // ---------- Social / PvP / ranking / conjunto ----------
-function friends(){ const real=(db.friendships[state.user.email]||[]).map(em=>db.users[em]).filter(Boolean); return [...real, ...manualFriendsOf()]; }
+// Amigos = só amizades ACEITAS, com os dados vindos do perfil real do amigo
+// (nível, XP, classe, avatar, treinos, medalhas). Mah e Ramiro já nascem
+// aceitos no seed — nunca pendentes, nunca estranhos um para o outro.
+function friends(){ return (db.friendships[state.user.email]||[]).map(em=>db.users[em]).filter(Boolean); }
 function allUsers(){ return Object.values(db.users); }
+// Pedidos pendentes: no Supabase vêm de loadSupabaseData (state.pendingIn/Out);
+// no modo local ficam em db.friendRequests (mesmo fluxo, por conta).
+function pendingIncoming(){ if(!state.user) return []; if(MODE==='supabase') return state.pendingIn||[]; return (db.friendRequests||[]).filter(r=>r.status==='pending'&&r.to===state.user.email); }
+function pendingOutgoing(){ if(!state.user) return []; if(MODE==='supabase') return state.pendingOut||[]; return (db.friendRequests||[]).filter(r=>r.status==='pending'&&r.from===state.user.email); }
 function viewSocial(){
   const fr=friends();
   const u=state.user, st=friendStats(u);
-  return `<div class="card"><h3>Guilda &amp; PvP</h3><p class="muted small">Busque amigos por nome ou código de heroína e duele nos treinos.</p></div>
+  const pin=pendingIncoming(), pout=pendingOutgoing();
+  return `<div class="card"><h3>Guilda &amp; PvP</h3><p class="muted small">Adicione amigos só pelo código de heroína — sem formulário, sem digitar números. Os dados do amigo vêm do perfil real dele.</p></div>
+  <details class="collapse" ${pin.length?'open':''}><summary>Pedidos de amizade ${pin.length?`(${pin.length} para responder)`:'(nenhum pendente)'}</summary>
+    ${pin.map(r=>{ const f=db.users[r.from]; return `<div class="exRow"><span><b>${esc(f?f.heroName:r.from)}</b> · <span class="gold">${esc(f?f.code:'')}</span><br><span class="muted small">Quer entrar para a sua guilda</span></span><span><button class="primary" onclick="respondFriendRequest('${r.id}',true)">Aceitar</button> <button onclick="respondFriendRequest('${r.id}',false)">Recusar</button></span></div>`; }).join('')||'<p class="muted">Ninguém pediu para entrar na sua guilda.</p>'}
+    ${pout.map(r=>{ const f=db.users[r.to]; return `<div class="exRow"><span><b>${esc(f?f.heroName:r.to)}</b> · <span class="gold">${esc(f?f.code:'')}</span><br><span class="muted small">Pedido enviado — aguardando a resposta</span></span><span><span class="pill">Pendente</span> <button onclick="cancelFriendRequest('${r.id}')">Cancelar</button></span></div>`; }).join('')}
+  </details>
   <details class="collapse" open><summary>Meu código de heroína</summary>
     <p style="font-family:Oswald;font-size:26px;color:var(--gold);letter-spacing:.08em;text-align:center">${esc(u.code)}</p>
-    <p class="small muted">Passe este código e os números abaixo para um amigo te adicionar e duelar com você.</p>
+    <p class="small muted">Passe este código para um amigo te adicionar. O pedido aparece acima para você aceitar ou recusar.</p>
     <div class="grid2">
       <div class="card">Nível<br><b>${st.level}</b></div><div class="card">XP total<br><b>${st.totalXp}</b></div>
       <div class="card">Missões na semana<br><b>${st.weekWorkouts}</b></div><div class="card">Volume na semana<br><b>${fmtKg(st.weekVolume)}</b></div>
@@ -787,28 +871,99 @@ function viewSocial(){
     ${rankingView()}</details>
   <details class="collapse" open><summary>Treino conjunto</summary>${jointView()}</details>
   <details class="collapse" open><summary>Amigos da guilda</summary>
-    <div class="row between"><input placeholder="Procurar amigo pelo nome ou código…" oninput="searchFriend(this.value)" style="flex:1"><button onclick="showFriendForm()">+ Adicionar amigo</button></div>
-    <div id="friendList">${fr.map(f=>{ const s=friendStats(f); return `<div class="exRow"><span onclick="miniProfile('${esc(f.email)}')" style="cursor:pointer"><b>${esc(f.heroName)}</b> · <span class="gold">${esc(f.code)}</span><br><span class="muted small">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · ${s.totalXp} XP · ${s.weekWorkouts} missões na semana · ofensiva ${s.streak}</span></span><span><button onclick="pvpModal('${esc(f.email)}')">${ic('sword',15)} Duelar</button> <button onclick="miniProfile('${esc(f.email)}')">Perfil</button>${f.manual?` <button onclick="showFriendForm('${esc(f.email)}')">Editar</button> <button onclick="removeFriend('${esc(f.email)}')">Remover</button>`:''}</span></div>`; }).join('')||'<p class="muted">Nenhum amigo na guilda ainda. Compartilhe seu código com quem também treina e adicione o código dela aqui para duelar.</p>'}</div>
-    <div id="friendFormBox"></div></details>`;
+    <div class="row between"><input id="friendCodeInput" placeholder="Código do amigo (ex.: FRPG-RAM01)" style="flex:1;text-transform:uppercase" onkeydown="if(event.key==='Enter')searchFriendByCode()"><button class="primary" onclick="searchFriendByCode()">Buscar código</button></div>
+    <div id="friendSearchResult"></div>
+    <div id="friendList">${fr.map(f=>{ const s=friendStats(f); return `<div class="exRow"><span onclick="miniProfile('${esc(f.email)}')" style="cursor:pointer"><b>${esc(f.heroName)}</b> · <span class="gold">${esc(f.code)}</span><br><span class="muted small">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · ${s.totalXp} XP · ${s.weekWorkouts} missões na semana · ofensiva ${s.streak}</span></span><span><button onclick="pvpModal('${esc(f.email)}')">${ic('sword',15)} Duelar</button> <button onclick="miniProfile('${esc(f.email)}')">Perfil</button></span></div>`; }).join('')||'<p class="muted">Nenhum amigo na guilda ainda. Compartilhe seu código com quem também treina e adicione o código dela aqui para duelar.</p>'}</div></details>`;
 }
-function searchFriend(q){
-  const needle=q.toLowerCase().replace('frpg-','');
-  const all=[...Object.values(db.users).filter(u=>u.email!==state.user.email), ...manualFriendsOf()];
-  const hits=all.filter(u=>u.code.toLowerCase().includes(needle)||u.heroName.toLowerCase().includes(q.toLowerCase()));
-  const el=$('#friendList'); if(!el) return;
-  el.innerHTML=hits.map(f=>`<div class="exRow"><span><b>${esc(f.heroName)}</b> · ${esc(f.code)}</span>${f.manual?`<button onclick="showFriendForm('${esc(f.email)}')">Editar</button>`:`<button onclick="addFriend('${esc(f.email)}')">Adicionar</button>`}</div>`).join('')||'<p class="muted">Nenhum amigo com esse nome ou código.</p>';
+// Busca SÓ por código: mostra só nome + código para confirmar, sem abrir
+// nenhuma janela com os dados do amigo — o perfil dele só aparece depois
+// que a amizade for aceita (mini-perfil, com os dados reais dele).
+async function findUserByCode(code){
+  code=(code||'').trim().toUpperCase(); if(!code) return null;
+  if(MODE==='supabase' && sb){
+    const {data}=await sb.from('profiles').select('id,email,hero_name,code').eq('code',code).maybeSingle();
+    return data?{email:data.email,heroName:data.hero_name,code:data.code,supabaseId:data.id}:null;
+  }
+  const a=D.TEST_ACCOUNTS.find(x=>x.code===code);
+  return a?{email:a.email,heroName:a.heroName,code:a.code}:null;
 }
-function addFriend(email){ (db.friendships[state.user.email]=db.friendships[state.user.email]||[]).push(email); saveDB(); if(MODE==='supabase' && state.user.supabaseId && db.users[email] && db.users[email].supabaseId) supabaseInsert('friendships',{user_id:state.user.supabaseId,friend_id:db.users[email].supabaseId}); alert(t('friendAdded')); go('social'); }
+async function searchFriendByCode(){
+  const code=($('#friendCodeInput').value||'').trim().toUpperCase();
+  const box=$('#friendSearchResult'); if(!box) return;
+  if(!code){ box.innerHTML='<p class="muted">Digite o código de heroína do amigo.</p>'; return; }
+  if(code===state.user.code){ box.innerHTML='<p class="muted">Esse é o seu próprio código.</p>'; return; }
+  const target=await findUserByCode(code);
+  if(!target){ box.innerHTML='<p class="muted">Nenhum herói com esse código. Confira o código com seu amigo.</p>'; return; }
+  if(friends().some(f=>f.email===target.email)){ box.innerHTML=`<p><b>${esc(target.heroName)}</b> · <span class="gold">${esc(target.code)}</span> — já é seu amigo na guilda.</p>`; return; }
+  if(pendingOutgoing().some(r=>r.to===target.email)){ box.innerHTML=`<p><b>${esc(target.heroName)}</b> · <span class="gold">${esc(target.code)}</span> — pedido já enviado, aguardando a resposta.</p>`; return; }
+  if(pendingIncoming().some(r=>r.from===target.email)){ box.innerHTML=`<p><b>${esc(target.heroName)}</b> · <span class="gold">${esc(target.code)}</span> — já te mandou um pedido! Responda em "Pedidos de amizade" acima.</p>`; return; }
+  box.innerHTML=`<div class="exRow"><span><b>${esc(target.heroName)}</b> · <span class="gold">${esc(target.code)}</span></span><button class="primary" onclick="sendFriendRequest('${esc(target.code)}')">Enviar pedido</button></div>`;
+}
+async function sendFriendRequest(code){
+  const target=await findUserByCode(code);
+  if(!target){ alert('Nenhum herói com esse código.'); return; }
+  if(target.email===state.user.email){ alert('Esse é o seu próprio código.'); return; }
+  if(friends().some(f=>f.email===target.email)){ alert('Vocês já são amigos.'); return; }
+  if(pendingOutgoing().some(r=>r.to===target.email)){ alert('Pedido já enviado — aguardando a resposta.'); return; }
+  if(MODE==='supabase' && sb && state.user.supabaseId && target.supabaseId){
+    const row=await supabaseInsert('friendships',{user_id:state.user.supabaseId,friend_id:target.supabaseId,status:'pending'});
+    if(row) state.pendingOut.push({id:row.id,to:target.email});
+    else { alert('Não foi possível enviar o pedido. Tente de novo.'); return; }
+  } else {
+    if(!db.friendRequests) db.friendRequests=[];
+    db.friendRequests.push({id:'fr'+Date.now(),from:state.user.email,to:target.email,status:'pending',createdAt:new Date().toISOString()});
+    saveDB();
+  }
+  alert('Pedido enviado! Assim que seu amigo aceitar, vocês aparecem um na guilda do outro.');
+  go('social');
+}
+async function respondFriendRequest(id,accept){
+  if(MODE==='supabase' && sb){
+    const req=(state.pendingIn||[]).find(r=>String(r.id)===String(id)); if(!req) return;
+    const {error}=await sb.from('friendships').update({status:accept?'accepted':'declined'}).eq('id',id);
+    if(error){ alert('Não foi possível responder agora: '+error.message); return; }
+    state.pendingIn=(state.pendingIn||[]).filter(r=>String(r.id)!==String(id));
+    if(accept){
+      const sender=db.users[req.from];
+      let senderId=sender&&sender.supabaseId;
+      if(!senderId){ const {data}=await sb.from('profiles').select('id').eq('email',req.from).maybeSingle(); senderId=data&&data.id; }
+      if(senderId) await supabaseInsert('friendships',{user_id:state.user.supabaseId,friend_id:senderId,status:'accepted'});
+      if(!sender){ const {data}=await sb.from('profiles').select('*').eq('email',req.from).maybeSingle(); if(data) db.users[req.from]=mapSupabaseProfile(data); }
+      if(!(db.friendships[state.user.email]||[]).includes(req.from)) (db.friendships[state.user.email]=db.friendships[state.user.email]||[]).push(req.from);
+    }
+  } else {
+    const req=(db.friendRequests||[]).find(r=>String(r.id)===String(id)); if(!req) return;
+    req.status=accept?'accepted':'declined';
+    if(accept){
+      if(!(db.friendships[state.user.email]||[]).includes(req.from)) (db.friendships[state.user.email]=db.friendships[state.user.email]||[]).push(req.from);
+      if(!(db.friendships[req.from]||[]).includes(state.user.email)) (db.friendships[req.from]=db.friendships[req.from]||[]).push(state.user.email);
+    }
+    saveDB();
+  }
+  alert(accept?'Amigo adicionado à guilda!':'Pedido recusado.');
+  go('social');
+}
+async function cancelFriendRequest(id){
+  if(MODE==='supabase' && sb){
+    const {error}=await sb.from('friendships').update({status:'declined'}).eq('id',id);
+    if(error){ alert('Não foi possível cancelar agora: '+error.message); return; }
+    state.pendingOut=(state.pendingOut||[]).filter(r=>String(r.id)!==String(id));
+  } else {
+    const req=(db.friendRequests||[]).find(r=>String(r.id)===String(id)); if(req) req.status='declined';
+    saveDB();
+  }
+  go('social');
+}
 function miniProfile(email){
   const f=findUserByKey(email); if(!f) return;
   const s=friendStats(f);
-  const byMuscle={}; if(!f.manual) (f.workouts||[]).forEach(w=>{(w.sets||[]).forEach(ex=>{ const e=exById(ex.id); if(e) byMuscle[e.muscle]=(byMuscle[e.muscle]||0)+ex.sets.length; }); });
+  const byMuscle={}; (f.workouts||[]).forEach(w=>{(w.sets||[]).forEach(ex=>{ const e=exById(ex.id); if(e) byMuscle[e.muscle]=(byMuscle[e.muscle]||0)+ex.sets.length; }); });
   const maxV=Math.max(1,...Object.values(byMuscle));
   const ranked=rankingEntries('geral');
   const best={xp:Math.max(1,...ranked.map(r=>r.xp)),dmg:Math.max(1,...ranked.map(r=>r.bossDamage)),freq:Math.max(1,...ranked.map(r=>r.workouts))};
   const me=ranked.find(r=>r.email===f.email);
   const monthChart=[['XP no mês',s.monthXp,best.xp],['Dano no boss',s.monthBossDamage,best.dmg],['Frequência',s.monthWorkouts,best.freq]];
-  showModal(`<h3>${esc(f.heroName)}</h3><div class="avatarWrap">${f.manual?`<div style="display:grid;place-items:center;height:120px;color:var(--gold)">${ic('hero',64)}</div>`:avatarSVG(f,120)}</div>
+  showModal(`<h3>${esc(f.heroName)}</h3><div class="avatarWrap">${avatarSVG(f,120)}</div>
   <p class="muted">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · Capítulo ${f.chapter||1}${me?' · '+me.place+'º — '+me.score+' Nota':''} · ${esc(f.code||'')}</p>
   <div class="grid2">
     <div class="card">XP total<br><b>${s.totalXp}</b></div><div class="card">Missões na semana<br><b>${s.weekWorkouts}</b></div>
@@ -816,7 +971,7 @@ function miniProfile(email){
     <div class="card">Dano nos bosses<br><b>${s.monthBossDamage}</b></div><div class="card">Treinos no mês<br><b>${s.monthWorkouts}</b></div>
   </div>
   <h4>Desempenho no mês</h4>${monthChart.map(([l,v,bv])=>`<div class="graphRow"><span>${l}</span><span>${v}</span></div><div class="bar"><i style="width:${Math.round(v/bv*100)}%;background:var(--gold)"></i></div>`).join('')}
-  ${!f.manual?`<h4>Por grupo muscular</h4>${Object.entries(byMuscle).map(([m,v])=>`<div class="graphRow"><span>${esc(m)}</span><span>${v} séries</span></div><div class="bar"><i style="width:${Math.round(v/maxV*100)}%"></i></div>`).join('')||'<p class="muted">Sem treinos ainda.</p>'}`:''}
+  <h4>Por grupo muscular</h4>${Object.entries(byMuscle).map(([m,v])=>`<div class="graphRow"><span>${esc(m)}</span><span>${v} séries</span></div><div class="bar"><i style="width:${Math.round(v/maxV*100)}%"></i></div>`).join('')||'<p class="muted">Sem treinos ainda.</p>'}
   ${f.showcase&&f.showcase.length?`<h4>Vitrine de medalhas</h4><div class="medalRow">${f.showcase.map(id=>`<span class="medalChip">${ic('trophy',13)} ${esc(medalName(id))}</span>`).join('')}</div>`:''}
   <div class="row"><button onclick="pvpModal('${esc(f.email)}')">${ic('sword',15)} Duelar</button><button onclick="closeModal()">Fechar</button></div>`);
 }
@@ -862,7 +1017,7 @@ function rankingView(){
   const ym=new Date().toISOString().slice(0,7);
   const theme=D.MONTH_THEMES[parseInt(ym.slice(5,7),10)-1];
   const border=i=>i===0?'#c9a86a':i===1?'#b9bec4':i===2?'#b07a4a':'transparent';
-  const row=(u,i)=>{ const av=u.user&&!u.user.manual?`<div class="rankAvatar" style="border-color:${border(i)}">${avatarSVG(u.user,44)}</div>`:`<div class="rankAvatar" style="border-color:${border(i)};display:flex;align-items:center;justify-content:center;color:var(--gold)">${ic('hero',26)}</div>`;
+  const row=(u,i)=>{ const av=u.user?`<div class="rankAvatar" style="border-color:${border(i)}">${avatarSVG(u.user,44)}</div>`:`<div class="rankAvatar" style="border-color:${border(i)};display:flex;align-items:center;justify-content:center;color:var(--gold)">${ic('hero',26)}</div>`;
     return `<div class="exRow" onclick="miniProfile('${esc(u.email)}')" style="cursor:pointer;align-items:center"><span style="display:flex;gap:8px;align-items:center">${av}<span><b>${i+1}º ${esc(u.heroName)}</b> ${u.isMe?'<span class="pill sage">Você</span>':''}<br><span class="muted small">XP no mês: ${u.xp} · Dano no boss: ${u.bossDamage} · Treinos: ${u.workouts}</span></span></span><span style="text-align:right"><b style="color:${border(i)==='transparent'?'inherit':border(i)}">${u.score}</b><br><span class="small muted">Nota</span></span></div>`; };
   return `<div class="row"><button class="${(state.rankTab||'geral')==='geral'?'chip goldOn':''}" onclick="state.rankTab='geral';go('social')">Geral</button><button class="${state.rankTab==='guilda'?'chip goldOn':''}" onclick="state.rankTab='guilda';go('social')">Guilda</button></div>
   <p class="small muted">${ym} · medalha do mês: <span style="color:${theme.color}">●</span> ${theme.icon} · toque numa linha para ver o perfil.</p>
@@ -980,7 +1135,7 @@ function viewAvatar(){
   ${[['eyeStyle','Olhos',D.EYE_STYLES],['browStyle','Sobrancelhas',D.BROW_STYLES],['mouthStyle','Boca',D.MOUTHS],['blushStyle','Bochechas',D.BLUSH_STYLES]].map(([k,l,arr])=>{ const idx=arr.findIndex(s=>s.id===av[k]); return `<div class="row between"><span>${l}</span><span><button onclick="${step(k,-1)}">‹</button> ${esc(arr[idx<0?0:idx].name)} <button onclick="${step(k,1)}">›</button></span></div>`; }).join('')}
   <p class="small muted">55 estilos de cabelo · 40 cores de cabelo · 32 cores de olhos · 12 tons de pele. O cabelo continua visível sob elmos/capuzes.</p>
   <button class="primary" style="width:100%" onclick="saveAppearance()">Salvar aparência</button></div>
-  <div class="card"><h3>Equipamento</h3>${D.SLOTS.map(s=>{ const eq=u.avatar[s]&&D.EQUIPMENT.find(e=>e.id===u.avatar[s]); const isDefault=!eq||eq.id===D.SLOT_DEFAULTS[s]; return `<div class="exRow"><span><b>${D.SLOT_LABEL[s]}</b><br><span class="muted small">${isDefault?'vazio':esc(eq.name)}</span></span><button onclick="shopModal('${s}')">Ver itens</button></div>`; }).join('')}</div>
+  <div class="card"><h3>Equipamento</h3>${D.SLOTS.map(s=>{ const eq=u.avatar[s]&&D.EQUIPMENT.find(e=>e.id===u.avatar[s]); const isDefault=!eq||eq.id===D.SLOT_DEFAULTS[s]; const SLOT_ICON={head:'helm',torso:'armor',weapon:'sword',offhand:'shield',cape:'cape'}; return `<div class="exRow"><span style="display:flex;gap:8px;align-items:center"><span class="lootIcon" style="color:${isDefault?'var(--muted)':(eq.color&&eq.color!=='transparent'?eq.color:'var(--gold)')}">${ic((!isDefault&&eq.icon)||SLOT_ICON[s],16)}</span><span><b>${D.SLOT_LABEL[s]}</b><br><span class="muted small">${isDefault?'vazio':esc(eq.name)}</span></span></span><button onclick="shopModal('${s}')">Ver itens</button></div>`; }).join('')}</div>
   <div class="card"><h3>${ic('trophy',18)} Vitrine de medalhas</h3>
   <div class="medalRow">${(u.showcase||[]).map(id=>`<span class="medalChip">${ic('trophy',13)} ${esc(medalName(id))}</span>`).join('')||'<span class="muted small">Nenhuma medalha ainda — top 3 do mês ou um grande feito.</span>'}</div>
   <p class="small muted">Escolher medalhas · ${(u.showcase||[]).length}/5</p>
@@ -1001,19 +1156,26 @@ function stepAvatar(k,d){
   saveDB(); syncProfileToSupabase(); go('avatar');
 }
 function itemsForSlotClass(slot,classId){ return D.EQUIPMENT.filter(e=>e.slot===slot && AV.itemUsableByClass(e,classId)); }
-function shopModal(slot){
+function resetShopFilters(){ state.shopFilter='all'; state.shopColor=null; state.shopType=null; state.shopLevel=null; }
+function shopModal(slot,keepFilters){
+  // Os filtros são por slot: ao abrir a loja de outro slot, volta tudo para "Todas".
+  // Antes os filtros ficavam presos entre slots e a lista podia mostrar só 1 peça.
+  if(!keepFilters && state.shopSlot!==slot){ resetShopFilters(); }
+  state.shopSlot=slot;
   const u=state.user; const cls=D.CLASSES.find(c=>c.id===u.classId);
   const items=itemsForSlotClass(slot,u.classId);
+  const filtersActive=state.shopFilter!=='all'||state.shopColor||state.shopType||state.shopLevel;
   const colors=[...new Set(items.map(e=>e.color).filter(c=>c&&c!=='transparent'))];
   let filtered=applyShopFilters(items);
   showModal(`<h3>${D.SLOT_LABEL[slot]} — ${esc(cls.name)}</h3>
   <p class="small muted">Só peças da classe ${esc(cls.name)} e universais · ${filtered.length} de ${items.length} itens${isPro()?' · Grátis no PRO':''}.</p>
-  <div class="row"><button onclick="state.shopFilter='all';shopModal('${slot}')">Todas</button><button onclick="state.shopFilter='free';shopModal('${slot}')">Grátis</button><button onclick="state.shopFilter='premium';shopModal('${slot}')">Premium</button><button onclick="state.shopFilter='legendary';shopModal('${slot}')">Lendárias</button></div>
-  <div class="row"><span class="small muted">Cor:</span><button onclick="state.shopColor=null;shopModal('${slot}')">Tudo</button>${colors.slice(0,8).map(c=>`<button onclick="state.shopColor='${c}';shopModal('${slot}')" style="background:${c};width:22px;height:22px;border-radius:50%;padding:0;border:2px solid ${state.shopColor===c?'var(--gold)':'var(--line)'}" title="${c}"></button>`).join('')}</div>
-  <div class="row"><span class="small muted">Tipo:</span><button onclick="state.shopType=null;shopModal('${slot}')">Tudo</button><button onclick="state.shopType='armor';shopModal('${slot}')">Armadura</button><button onclick="state.shopType='robe';shopModal('${slot}')">Roupão</button><button onclick="state.shopType='light';shopModal('${slot}')">Traje leve</button><button onclick="state.shopType='outros';shopModal('${slot}')">Outros</button></div>
-  <div class="row"><span class="small muted">Nível:</span><button onclick="state.shopLevel=null;shopModal('${slot}')">Tudo</button><button onclick="state.shopLevel='1-5';shopModal('${slot}')">Nv 1–5</button><button onclick="state.shopLevel='6-10';shopModal('${slot}')">Nv 6–10</button><button onclick="state.shopLevel='11-15';shopModal('${slot}')">Nv 11–15</button><button onclick="state.shopLevel='16-20';shopModal('${slot}')">Nv 16–20</button></div>
-  <div style="max-height:50vh;overflow:auto">${filtered.map(e=>`<div class="exRow" onclick="equipPreview('${slot}','${e.id}')" style="cursor:pointer"><span><b>${esc(e.name)}</b>${e.legendary?' '+ic('crown',13):''}${e.premium?' '+ic('sparkles',13):''}<br><span class="muted small">${esc(e.blurb)}${e.achievement?` · Conquista: ${esc((D.LEGENDARY_ACHIEVEMENTS.find(a=>a.id===e.achievement)||{}).name||e.achievement)}`:''} · Nv ${e.unlockLevel}</span></span><span>${e.price?e.price+' '+ic('coin',13):'Grátis'}</span></div>`).join('')||'<p class="muted">Nenhuma peça com esses filtros.</p>'}</div>
-  <button onclick="closeModal()">Fechar</button>`);
+  ${filtersActive?`<p class="small gold">Filtros ativos — <button onclick="resetShopFilters();shopModal('${slot}',true)">Limpar filtros</button></p>`:''}
+  <div class="row"><button onclick="state.shopFilter='all';shopModal('${slot}',true)">Todas</button><button onclick="state.shopFilter='free';shopModal('${slot}',true)">Grátis</button><button onclick="state.shopFilter='premium';shopModal('${slot}',true)">Premium</button><button onclick="state.shopFilter='legendary';shopModal('${slot}',true)">Lendárias</button></div>
+  <div class="row"><span class="small muted">Cor:</span><button onclick="state.shopColor=null;shopModal('${slot}',true)">Tudo</button>${colors.slice(0,8).map(c=>`<button onclick="state.shopColor='${c}';shopModal('${slot}',true)" style="background:${c};width:22px;height:22px;border-radius:50%;padding:0;border:2px solid ${state.shopColor===c?'var(--gold)':'var(--line)'}" title="${c}"></button>`).join('')}</div>
+  <div class="row"><span class="small muted">Tipo:</span><button onclick="state.shopType=null;shopModal('${slot}',true)">Tudo</button><button onclick="state.shopType='armor';shopModal('${slot}',true)">Armadura</button><button onclick="state.shopType='robe';shopModal('${slot}',true)">Roupão</button><button onclick="state.shopType='light';shopModal('${slot}',true)">Traje leve</button><button onclick="state.shopType='outros';shopModal('${slot}',true)">Outros</button></div>
+  <div class="row"><span class="small muted">Nível:</span><button onclick="state.shopLevel=null;shopModal('${slot}',true)">Tudo</button><button onclick="state.shopLevel='1-5';shopModal('${slot}',true)">Nv 1–5</button><button onclick="state.shopLevel='6-10';shopModal('${slot}',true)">Nv 6–10</button><button onclick="state.shopLevel='11-15';shopModal('${slot}',true)">Nv 11–15</button><button onclick="state.shopLevel='16-20';shopModal('${slot}',true)">Nv 16–20</button></div>
+  <div style="max-height:50vh;overflow:auto">${filtered.map(e=>`<div class="exRow" onclick="equipPreview('${slot}','${e.id}')" style="cursor:pointer"><span style="display:flex;gap:8px;align-items:center"><span style="flex:none;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--card2);color:${e.color&&e.color!=='transparent'?e.color:'var(--gold)'}">${ic(e.icon||'gem',18)}</span><span><b>${esc(e.name)}</b>${e.legendary?' '+ic('crown',13):''}${e.premium?' '+ic('sparkles',13):''}<br><span class="muted small">${esc(e.blurb)}${e.achievement?` · Conquista: ${esc((D.LEGENDARY_ACHIEVEMENTS.find(a=>a.id===e.achievement)||{}).name||e.achievement)}`:''} · Nv ${e.unlockLevel}</span></span></span><span>${e.price?e.price+' '+ic('coin',13):'Grátis'}</span></div>`).join('')||'<p class="muted">Nenhuma peça com esses filtros.</p>'}</div>
+  <button onclick="closeModal();go(state.tab)">Fechar</button>`);
 }
 // ---------- Gaveta lateral (protótipo Backpack.tsx / App.tsx) ----------
 // Painel fixo à direita (overlay + painel, largura total no celular):
@@ -1053,7 +1215,7 @@ function equipDrawerHTML(slot,id,ctx){
   <div class="drawerBody">
     <div class="drawerPreview">${AV.avatarSVG(Object.assign({},preview,{classId:u.classId}),u.level,150)}<p class="small" style="color:var(--gold);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:6px 0 0">Prévia no avatar</p></div>
     <div style="display:flex;gap:10px;margin-top:12px;align-items:flex-start">
-      <span style="flex:none;width:48px;height:48px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:${e.color&&e.color!=='transparent'?e.color:'var(--muted)'}">${ic('gem',26)}</span>
+      <span style="flex:none;width:48px;height:48px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:${e.color&&e.color!=='transparent'?e.color:'var(--muted)'}">${ic(e.icon||'gem',26)}</span>
       <div style="min-width:0"><p class="small" style="margin:0">${esc(e.blurb)}</p>
       <p class="small" style="margin:6px 0 0">${e.gear?`<span class="pill" style="background:var(--card2);color:var(--gold);border:1px solid var(--line)">${esc(e.gear)}</span> `:''}${e.premium?`<span class="pill">Premium</span> `:''}${e.legendary?`<span class="pill">Lendária (${e.legendary==='feat'?'conquista':'moedas'})</span>`:''}</p></div>
     </div>
@@ -1067,6 +1229,7 @@ function openEquipDrawer(slot,id,ctx){ openDrawer(equipDrawerHTML(slot,id,ctx||'
 function equipPreview(slot,id){ openEquipDrawer(slot,id,'shop'); }
 function drawerEquip(slot,id,ctx){
   const e=D.EQUIPMENT.find(x=>x.id===id); if(!e) return; const u=state.user;
+  if(!AV.itemUsableByClass(e,u.classId)){ alert('Sua classe não pode usar esta peça.'); return; }
   if(e.legendary==='feat' && !(u.achievements||[]).includes(e.achievement)){ alert('Essa peça lendária só libera com a conquista.'); return; }
   if(u.level<e.unlockLevel){ alert('Requer nível '+e.unlockLevel+'.'); return; }
   if(e.price>0 && !isPro() && !(u.avatar.owned||[]).includes(id)){
@@ -1075,11 +1238,15 @@ function drawerEquip(slot,id,ctx){
   }
   u.avatar[e.slot]=id; if(!(u.avatar.owned||[]).includes(id)) u.avatar.owned.push(id);
   saveDB(); syncProfileToSupabase(); closeDrawer();
-  if(ctx==='shop'){ shopModal(slot); return; }
-  go('backpack');
+  // Re-renderiza a tela por trás para o avatar mudar na hora (antes a página
+  // ficava com o sprite antigo até a usuária trocar de aba — parecia que nada tinha mudado).
+  go(state.tab);
+  if(ctx==='shop'){ shopModal(slot,true); return; }
 }
-function drawerUnequip(slot,ctx){ state.user.avatar[slot]=D.SLOT_DEFAULTS[slot]; saveDB(); syncProfileToSupabase(); closeDrawer(); if(ctx==='shop'){ shopModal(slot); return; } go('backpack'); }
+function drawerUnequip(slot,ctx){ state.user.avatar[slot]=D.SLOT_DEFAULTS[slot]; saveDB(); syncProfileToSupabase(); closeDrawer(); go(state.tab); if(ctx==='shop'){ shopModal(slot,true); return; } }
 function buyEquip(id){ const e=D.EQUIPMENT.find(x=>x.id===id); if(e) drawerEquip(e.slot,id,'shop'); }
+// Ícone do item de loot (o ícone próprio do item, na cor da raridade) — usado na mochila e no loot do capítulo.
+function lootItemIcon(l){ const def=D.LOOT.find(x=>x.id===l.lootId); const col=RARITY_COLOR[l.rarity||(def&&def.rarity)||'comum']||'#a39c8d'; return `<span class="lootIcon" style="color:${col}">${ic((def&&def.icon)||'gem',16)}</span>`; }
 // Gaveta do loot: bônus à mostra e botão Usar/Equipar no rodapé.
 function openLootDrawer(idx){
   const u=state.user, l=u.loot[idx]; if(!l) return;
@@ -1088,7 +1255,7 @@ function openLootDrawer(idx){
   const col=RARITY_COLOR[l.rarity||'comum']||'#a39c8d';
   openDrawer(`${drawerHeadHTML('Loot · Capítulo '+(l.chapter||''), esc(l.name))}
   <div class="drawerBody">
-    <div class="drawerPreview"><span style="color:${col}">${ic('gem',44)}</span><p class="small" style="color:var(--gold);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:6px 0 0">Item de loot</p></div>
+    <div class="drawerPreview"><span style="color:${col}">${ic((def&&def.icon)||'gem',44)}</span><p class="small" style="color:var(--gold);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin:6px 0 0">Item de loot</p></div>
     <p class="small muted" style="margin-top:10px">Capítulo ${l.chapter||''} · <span style="color:${col};font-weight:700">${esc(l.rarity||'')}</span></p>
     <p>${esc(def?def.desc:(l.bonus||''))}</p>
     <p class="gold"><b>Bônus: ${esc(l.bonus||'')}</b></p>
@@ -1116,14 +1283,14 @@ function viewBackpack(){
     ${u.pendingXpBoost?`<p class="small gold">Equipado: Impulso ativo: próxima missão +${u.pendingXpBoost}% de XP</p>`:''}
     <p class="small muted">${ready} prontos para usar · ${u.loot.filter(l=>l.used).length} já usados</p>
     <div class="row"><button onclick="state.lootFilter='all';go('backpack')">Todos</button><button onclick="state.lootFilter='ready';go('backpack')">Prontos para usar</button><button onclick="state.lootFilter='used';go('backpack')">Já usados</button></div>
-    ${u.loot.filter(l=>!state.lootFilter||state.lootFilter==='all'||(state.lootFilter==='ready'?!l.used:l.used)).map((l,i)=>`<div class="exRow"><span onclick="openLootDrawer(${u.loot.indexOf(l)})" style="cursor:pointer"><b>${esc(l.name)}</b><br><span class="muted small">Capítulo ${l.chapter||''} · ${esc(l.rarity||'')} · Bônus: ${esc(l.bonus||'')}</span></span>${l.used?'<span class="pill">Usado</span>':`<button onclick="useLoot(${u.loot.indexOf(l)})">Usar</button>`}</div>`).join('')||'<p class="muted">Sua mochila está vazia. Complete missões e feitos do capítulo — os itens caem aqui, prontos para usar.</p>'}
+    ${u.loot.filter(l=>!state.lootFilter||state.lootFilter==='all'||(state.lootFilter==='ready'?!l.used:l.used)).map((l,i)=>`<div class="exRow"><span onclick="openLootDrawer(${u.loot.indexOf(l)})" style="cursor:pointer;display:flex;gap:8px;align-items:center">${lootItemIcon(l)}<span><b>${esc(l.name)}</b><br><span class="muted small">Capítulo ${l.chapter||''} · ${esc(l.rarity||'')} · Bônus: ${esc(l.bonus||'')}</span></span></span>${l.used?'<span class="pill">Usado</span>':`<button onclick="useLoot(${u.loot.indexOf(l)})">Usar</button>`}</div>`).join('')||'<p class="muted">Sua mochila está vazia. Complete missões e feitos do capítulo — os itens caem aqui, prontos para usar.</p>'}
     <p class="small muted">Toque num item para ver o bônus e usar/equipar na gaveta lateral.</p>`:`
     <p class="small muted">Toque numa peça para ver a prévia no avatar e equipar ou comprar — muda na hora.${isPro()?' Seu plano PRO libera todas as peças: equipe qualquer uma sem gastar moedas, enquanto o plano estiver ativo.':''}</p>
     ${gearFilterBarHTML("go('backpack')")}
     ${D.SLOTS.map(s=>{ const items=applyShopFilters(itemsForSlotClass(s,u.classId).slice().sort((a,b)=>a.unlockLevel-b.unlockLevel||a.price-b.price)); const eq=u.avatar[s];
       if(!items.length) return '';
       return `<h4>${D.SLOT_LABEL[s]} — Equipado: ${eq&&D.EQUIPMENT.find(e=>e.id===eq)?esc(D.EQUIPMENT.find(e=>e.id===eq).name):'vazio'}</h4>
-      <div class="carousel">${items.map(e=>`<div class="missionCard" onclick="openEquipDrawer('${s}','${e.id}','backpack')" style="cursor:pointer"><b>${esc(e.name)}</b>${e.legendary?' '+ic('crown',12):''}${e.premium?' '+ic('sparkles',12):''}<br><span class="small muted">${e.price?e.price+' '+ic('coin',12):'Grátis'}${u.avatar[s]===e.id?' · Equipado':''}${(u.avatar.owned||[]).includes(e.id)?' · Seu':''}</span></div>`).join('')}</div>`; }).join('')}
+      <div class="carousel">${items.map(e=>`<div class="missionCard" onclick="openEquipDrawer('${s}','${e.id}','backpack')" style="cursor:pointer"><span class="lootIcon" style="color:${e.color&&e.color!=='transparent'?e.color:'var(--gold)'}">${ic(e.icon||'gem',16)}</span><b>${esc(e.name)}</b>${e.legendary?' '+ic('crown',12):''}${e.premium?' '+ic('sparkles',12):''}<br><span class="small muted">${e.price?e.price+' '+ic('coin',12):'Grátis'}${u.avatar[s]===e.id?' · Equipado':''}${(u.avatar.owned||[]).includes(e.id)?' · Seu':''}</span></div>`).join('')}</div>`; }).join('')}
     <button onclick="go('avatar')">Ver guarda-roupa</button>`}
   </div>`;
 }
@@ -1256,10 +1423,8 @@ function saveRoutine(idx){
 function deleteRoutine(idx){
   showModal(`<h3>Excluir esta rotina?</h3><div class="row"><button class="primary" onclick="state.user.routines.splice(${idx},1);saveDB();closeModal();go('treino')">Sim, excluir</button><button onclick="closeModal()">Voltar</button></div>`);
 }
-function manualFriendsOf(){ return (db.manualFriends && db.manualFriends[state.user.email]) || []; }
-function findUserByKey(key){ return db.users[key] || manualFriendsOf().find(f=>f.email===key) || null; }
+function findUserByKey(key){ return db.users[key] || null; }
 function friendStats(u){
-  if(u.manual) return {level:u.level||1,totalXp:u.totalXp||0,streak:u.streak||0,weekWorkouts:u.weekWorkouts||0,weekVolume:u.weekVolume||0,monthXp:u.monthXp||0,monthBossDamage:u.monthBossDamage||0,monthWorkouts:u.monthWorkouts||0,bossDefeats:0,workouts:u.weekWorkouts||0,volume:u.weekVolume||0};
   const ym=new Date().toISOString().slice(0,7);
   const wk=weekStartOf(new Date().toISOString().slice(0,10));
   const weekW=(u.workouts||[]).filter(w=>w.date>=wk);
@@ -1268,51 +1433,12 @@ function friendStats(u){
 }
 function rankingEntries(scope){
   const ym=new Date().toISOString().slice(0,7);
-  const pool=scope==='geral'?[...allUsers(),...manualFriendsOf()]:[state.user,...friends()];
+  const pool=scope==='geral'?[...allUsers()]:[state.user,...friends()];
   const entries=pool.map(u=>{
-    if(u.manual) return {email:u.email,heroName:u.heroName,classId:u.classId,isMe:false,level:u.level||1,xp:u.monthXp||0,bossDamage:u.monthBossDamage||0,workouts:u.monthWorkouts||0,user:u};
     const f=monthFigures(u,ym);
     return {email:u.email,heroName:u.heroName,classId:u.classId,isMe:u.email===state.user.email,level:u.level,xp:f.xp,bossDamage:f.bossDamage,workouts:f.workouts,user:u};
   });
   return scoreRanking(entries);
-}
-function showFriendForm(key){
-  const f=key?manualFriendsOf().find(x=>x.email===key):null;
-  const box=$('#friendFormBox'); if(!box) return;
-  box.innerHTML=`<div class="card" style="border-color:var(--gold)"><h3>${f?'Editar amigo':'Adicionar amigo'}</h3>
-  <p class="small muted">Peça ao seu amigo o código e os números da tela Social do app dele, e cadastre aqui.</p>
-  <label class="small muted">Nome do amigo</label><input id="ffName" value="${esc(f?f.heroName:'')}">
-  <label class="small muted">Código de heroína</label><input id="ffCode" value="${esc(f?f.code:'')}" placeholder="FRPG-XXXXXX" style="text-transform:uppercase">
-  <label class="small muted">Classe do amigo</label><select id="ffClass">${D.CLASSES.map(c=>`<option value="${c.id}" ${f&&f.classId===c.id?'selected':''}>${c.name}</option>`).join('')}</select>
-  <div class="grid2">
-    <div><label class="small muted">Nível</label><input id="ffLevel" type="number" value="${f?f.level:1}"></div>
-    <div><label class="small muted">XP total</label><input id="ffXp" type="number" value="${f?f.totalXp:0}"></div>
-    <div><label class="small muted">Ofensiva (dias)</label><input id="ffStreak" type="number" value="${f?f.streak:0}"></div>
-    <div><label class="small muted">Missões na semana</label><input id="ffWeekW" type="number" value="${f?f.weekWorkouts:0}"></div>
-    <div><label class="small muted">Volume na semana (kg)</label><input id="ffWeekV" type="number" value="${f?f.weekVolume:0}"></div>
-  </div>
-  <p class="small"><b>Ranking mensal — números deste mês</b></p>
-  <div class="grid2">
-    <div><label class="small muted">XP no mês</label><input id="ffMXp" type="number" value="${f?f.monthXp:0}"></div>
-    <div><label class="small muted">Dano nos bosses</label><input id="ffMDmg" type="number" value="${f?f.monthBossDamage:0}"></div>
-    <div><label class="small muted">Treinos no mês</label><input id="ffMW" type="number" value="${f?f.monthWorkouts:0}"></div>
-  </div>
-  <div class="row"><button class="primary" onclick="saveFriend('${f?esc(f.email):''}')">${f?'Salvar alterações':'Adicionar amigo'}</button><button onclick="go('social')">Cancelar</button></div></div>`;
-}
-function saveFriend(key){
-  const name=($('#ffName').value||'').trim(), code=($('#ffCode').value||'').trim().toUpperCase();
-  if(!name){ alert('Dê um nome ao amigo.'); return; }
-  if(!code){ alert('Digite o código de heroína do amigo (ex.: FRPG-XXXXXX).'); return; }
-  const num=id=>parseFloat(($(id).value||'0'))||0;
-  const rec={manual:true,email:'manual:'+code,heroName:name,code:code,classId:$('#ffClass').value,level:num('#ffLevel'),totalXp:num('#ffXp'),streak:num('#ffStreak'),weekWorkouts:num('#ffWeekW'),weekVolume:num('#ffWeekV'),monthXp:num('#ffMXp'),monthBossDamage:num('#ffMDmg'),monthWorkouts:num('#ffMW')};
-  if(!db.manualFriends) db.manualFriends={};
-  const list=db.manualFriends[state.user.email]=db.manualFriends[state.user.email]||[];
-  if(key){ const i=list.findIndex(x=>x.email===key); if(i>=0) list[i]=rec; alert('Números do amigo atualizados!'); }
-  else { if(list.some(x=>x.email===rec.email)){ alert('Esse amigo já está na guilda.'); return; } list.push(rec); alert('Amigo adicionado à guilda!'); }
-  saveDB(); go('social');
-}
-function removeFriend(key){
-  showModal(`<h3>Remover este amigo?</h3><div class="row"><button class="primary" onclick="db.manualFriends['${esc(state.user.email)}']=(db.manualFriends['${esc(state.user.email)}']||[]).filter(x=>x.email!=='${esc(key)}');saveDB();closeModal();go('social')">Sim, excluir</button><button onclick="closeModal()">Voltar</button></div>`);
 }
 function logJointSetForm(jid,eid){
   const j=db.joint.find(x=>x.id===jid); if(!j) return;
