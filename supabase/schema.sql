@@ -111,3 +111,17 @@ create policy "joint sets participants" on public.joint_sets for all using (auth
 create policy "own measurements" on public.measurements for all using (auth.uid() = owner) with check (auth.uid() = owner);
 create policy "own loot" on public.loot_items for all using (auth.uid() = owner) with check (auth.uid() = owner);
 create policy "own medals" on public.medals for all using (auth.uid() = owner) with check (auth.uid() = owner);
+
+-- Permissões de tabela (obrigatório: sem GRANT, o PostgREST devolve 42501
+-- "permission denied" mesmo com RLS habilitado e políticas criadas).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.routines to authenticated;
+grant select, insert, update, delete on public.workouts to authenticated;
+grant select, insert, update, delete on public.boss_defeats to authenticated;
+grant select, insert, update, delete on public.friendships to authenticated;
+grant select, insert, update, delete on public.joint_workouts to authenticated;
+grant select, insert, update, delete on public.joint_sets to authenticated;
+grant select, insert, update, delete on public.measurements to authenticated;
+grant select, insert, update, delete on public.loot_items to authenticated;
+grant select, insert, update, delete on public.medals to authenticated;
