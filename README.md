@@ -16,6 +16,7 @@ Cópia de teste do protótipo FitRPG, como site público, com login real e dados
 - `supabase/schema.sql` — tabelas + RLS + GRANTs (inclui a correção de permissão do login)
 - `supabase/seed.sql` — perfis limpos Mah / Ramiro Jr + amizade (Mah é `feiticeiro`, como no protótipo)
 - `supabase/friend-requests.sql` — migração: status em `friendships` (pedido pendente/aceito), classe da Mah e leitura entre amigos aceitos (rodar no SQL Editor se o projeto já existia)
+- `supabase/joint-training.sql` — migração: status em `joint_workouts` (convite pendente/ativo/recusado/concluído), fim de cada um e resultado comparativo, leitura das séries do parceiro (rodar no SQL Editor se o projeto já existia)
 - `tests/verify.js` — verificação local das regras (rode com `node tests/verify.js`)
 - `tests/e2e-stub.js`, `tests/smoke.js`, `tests/guide-test.js` — fluxos e telas no DOM mínimo
 - `vercel.json`, `netlify.toml` — deploy estático gratuito

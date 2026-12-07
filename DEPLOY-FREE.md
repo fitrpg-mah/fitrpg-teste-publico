@@ -45,6 +45,7 @@ Se algum serviço pedir cartão, **pare e não continue** — o plano grátis de
 2. Copie o **UUID** de cada usuário (clique no usuário para ver).
 3. Em **SQL Editor**, cole `supabase/seed.sql` trocando os dois UUIDs `00000000-...-0001` e `...-0002` pelos UUIDs reais, e clique em **Run**. Isso cria os perfis limpos (capítulo 1, nível 1, 0 XP, 0 moedas, PRO de teste liberado) e a amizade entre os dois.
 4. **Se o projeto já existia** (deploy anterior): rode também `supabase/friend-requests.sql` no **SQL Editor**. Ele adiciona a coluna `status` em `friendships` (pedidos pendente/aceito), marca Mah↔Ramiro como aceitos, corrige a classe da Mah para `feiticeiro` e libera a leitura dos dados de treino entre amigos aceitos. Sem ele, o botão de aceitar pedido falha e o mini-perfil do amigo mostra zeros.
+5. **Se o projeto já existia** (deploy anterior): rode também `supabase/joint-training.sql` no **SQL Editor**. Ele adiciona `status` (pending/active/declined/done), `host_finished`, `guest_finished` e `result` em `joint_workouts`, converte treinos conjuntos antigos (`open`) em ativos e libera a leitura das séries do parceiro (inserir continua sendo só as próprias séries). Sem ele, o convite de treino conjunto não chega ao outro no modo Supabase e o comparativo não carrega as séries do parceiro.
 
 ### 5. Publicar o link (Vercel — grátis)
 1. Em vercel.com, **Add New → Project → Import** o repositório `fitrpg-teste-publico`.

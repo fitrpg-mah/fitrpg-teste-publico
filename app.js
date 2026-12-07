@@ -185,7 +185,7 @@ function loadDB(){
 let db = MODE==='local' ? loadDB() : {users:{},friendships:{},joint:[],manualFriends:{},friendRequests:[]};
 if(!db.manualFriends) db.manualFriends={};
 function saveDB(){ if(MODE==='local') localStorage.setItem(LS_KEY,JSON.stringify(db)); }
-const state={user:null,tab:'home',mission:null,missionFull:false,confirmDiscard:false,restTimer:null,restLeft:0,restTotal:0,restEndsAt:0,restPhase:'idle',restPaused:false,restDone:false,restShowSettings:false,restMsg:'',filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null,pendingIn:[],pendingOut:[]};
+const state={user:null,tab:'home',mission:null,missionFull:false,confirmDiscard:false,restTimer:null,restLeft:0,restTotal:0,restEndsAt:0,restPhase:'idle',restPaused:false,restDone:false,restShowSettings:false,restMsg:'',filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null,pendingIn:[],pendingOut:[],jointResultShown:false};
 
 // ---------- Auth ----------
 function quickLogin(who){ const a=D.TEST_ACCOUNTS.find(x=>x.email.startsWith(who)); $('#email').value=a.email; $('#password').value=a.password; login(); }
@@ -257,6 +257,27 @@ async function loadSupabaseData(id){
       state.pendingOut=outReq.map(r=>({id:r.id,to:emailOf(r.toId)})).filter(r=>r.to);
     }
   }catch(e){ console.warn('loadSupabaseData friendships falhou', e); }
+  // Treino conjunto: convites (pending), sessões ativas e resultados.
+  // Precisa da migração supabase/joint-training.sql (status + finished/result
+  // + policies de leitura das séries do parceiro); sem ela, o bloco cai no
+  // catch e o login continua normal — só o treino conjunto fica local.
+  try{
+    const {data:jws}=await sb.from('joint_workouts').select('*').or(`host_id.eq.${id},guest_id.eq.${id}`).order('created_at',{ascending:false});
+    if(jws && jws.length){
+      const emailOf=oid=>{ const p=Object.values(db.users).find(x=>x.supabaseId===oid); return p?p.email:null; };
+      const ids=jws.map(j=>j.id);
+      const {data:sets}=await sb.from('joint_sets').select('*').in('joint_id',ids);
+      db.joint=jws.map(r=>{
+        const hostEmail=emailOf(r.host_id), guestEmail=emailOf(r.guest_id);
+        const j={id:'j-'+r.id,supabaseId:r.id,host:hostEmail,hostName:(db.users[hostEmail]||{}).heroName||hostEmail,guest:guestEmail,guestName:(db.users[guestEmail]||{}).heroName||guestEmail,routineName:'Treino conjunto — '+r.routine_name,exercises:r.exercises||[],status:r.status||'active',createdAt:r.created_at,hostFinished:r.host_finished||null,guestFinished:r.guest_finished||null,result:r.result||null,resultSeen:[],sets:{}};
+        (sets||[]).filter(s=>s.joint_id===r.id).forEach(s=>{
+          const em=emailOf(s.user_id); if(!em) return;
+          (j.sets[em]=j.sets[em]||[]).push({exercise:s.exercise_id,reps:s.reps||0,weight:Number(s.weight_kg)||0,seconds:s.duration_s||0,km:Number(s.distance_km)||0,min:s.duration_s?Math.round(s.duration_s/60):0,kind:s.duration_s?'duration':(s.distance_km?'distance':'weight')});
+        });
+        return j;
+      });
+    }
+  }catch(e){ console.warn('loadSupabaseData joint_workouts falhou (rode supabase/joint-training.sql)', e); }
 }
 async function supabaseInsert(table,row){
   if(!sb) return null;
@@ -269,11 +290,16 @@ async function syncProfileToSupabase(){
   try{ await sb.from('profiles').update({hero_name:u.heroName,base:u.base,class_id:u.classId,level:u.level,total_xp:u.totalXp,coins:u.coins,streak:u.streak,plan:u.plan,pro_test:u.proTest,chapter:u.chapter,cycle:u.cycle,boss_id:u.bossId,boss_hp:u.bossHp,avatar:u.avatar,equipped:u.equipped||{}}).eq('id',u.supabaseId); }
   catch(e){ console.warn('syncProfileToSupabase falhou', e); }
 }
-function enterApp(){ $('#splash').classList.add('hidden'); $('#main').classList.remove('hidden'); applyTheme(); renderTabs(); go('home'); }
+async function supabaseUpdate(table,row,id){
+  if(!sb) return null;
+  try{ const {data,error}=await sb.from(table).update(row).eq('id',id).select().single(); if(error){ console.warn('Supabase update falhou em '+table, error.message); return null; } return data; }
+  catch(e){ console.warn('Supabase update falhou em '+table, e); return null; }
+}
+function enterApp(){ $('#splash').classList.add('hidden'); $('#main').classList.remove('hidden'); applyTheme(); renderTabs(); go('home'); maybeShowJointResult(); }
 
 // ---------- Navegação ----------
 const TABS=[['home','Início','home'],['treino','Treino','sword'],['social','Social','users'],['painel','Painel','grid'],['historico','Histórico','scroll'],['avatar','Avatar','hero']];
-function renderTabs(){ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="${state.tab===id?'on':''}" onclick="go('${id}')">${ICONS[ic]||''}${id==='treino'&&state.mission?'<span class="dot"></span>':''}${id==='social'&&pendingIncoming().length?'<span class="dot"></span>':''}${l}</button>`).join(''); updateHeaderBadge(); }
+function renderTabs(){ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="${state.tab===id?'on':''}" onclick="go('${id}')">${ICONS[ic]||''}${id==='treino'&&state.mission?'<span class="dot"></span>':''}${id==='social'&&(pendingIncoming().length||jointPendingIncoming().length||jointUnseenResults().length)?'<span class="dot"></span>':''}${l}</button>`).join(''); updateHeaderBadge(); }
 function goPanel(view){ state.panelView=view; go('painel'); }
 function go(tab){ state.tab=tab; renderTabs(); setMissionFullClass(); const v=$('#view');
   if(tab==='home') v.innerHTML=viewHome();
@@ -481,12 +507,12 @@ function startMission(i){
   if(freeLimitReached()){ limitModal(); return; }
   const r=state.user.routines[i];
   if(state.mission){ askReplaceMission('começar “'+r.name+'”','startMission('+i+')'); return; }
-  state.mission={routineName:r.name,exercises:r.exercises.map(e=>({id:e.id,sets:[],defSets:e.sets||3,defReps:e.reps||10,defWeight:e.weight||0})),day:(new Date().getDay()+6)%7+1}; state.missionFull=true; scrollTop(); go('treino');
+  state.mission={routineName:r.name,exercises:r.exercises.map(e=>({id:e.id,sets:[],defSets:e.sets||3,defReps:e.reps||10,defWeight:e.weight||0})),day:(new Date().getDay()+6)%7+1,startedAt:Date.now()}; state.missionFull=true; scrollTop(); go('treino');
 }
 function newCustomMission(){
   if(freeLimitReached()){ limitModal(); return; }
   if(state.mission){ askReplaceMission('começar um treino novo','newCustomMission()'); return; }
-  state.mission={routineName:'Missão de '+['segunda','terça','quarta','quinta','sexta','sábado','domingo'][(new Date().getDay()+6)%7],exercises:[],day:(new Date().getDay()+6)%7+1,custom:true}; state.missionFull=true; scrollTop(); go('treino');
+  state.mission={routineName:'Missão de '+['segunda','terça','quarta','quinta','sexta','sábado','domingo'][(new Date().getDay()+6)%7],exercises:[],day:(new Date().getDay()+6)%7+1,custom:true,startedAt:Date.now()}; state.missionFull=true; scrollTop(); go('treino');
 }
 function newRoutine(){
   if(!isPro() && state.user.routines.length>=4){ alert('Limite grátis: 4 rotinas. Ative o PRO de teste em Painel > PRO.'); return; }
@@ -511,7 +537,7 @@ function submitCreateEx(ctx){
   go('treino');
 }
 function createCustomExercise(){ toggleCreateEx('treino'); }
-function addToMission(id){ if(!state.mission){ state.mission={routineName:'Novo treino personalizado',exercises:[],day:1,custom:true}; } state.mission.exercises.push({id:id,sets:[],defSets:3,defReps:10,defWeight:20}); state.missionFull=true; go('treino'); }
+function addToMission(id){ if(!state.mission){ state.mission={routineName:'Novo treino personalizado',exercises:[],day:1,custom:true,startedAt:Date.now()}; } state.mission.exercises.push({id:id,sets:[],defSets:3,defReps:10,defWeight:20}); state.missionFull=true; go('treino'); }
 function missionView(){
   const m=state.mission;
   const total=m.exercises.reduce((a,ex)=>a+ex.sets.length,0);
@@ -687,14 +713,18 @@ function saveRestDefault(){
   state.user.restSeconds=v; saveDB(); syncProfileToSupabase();
   state.restMsg='Padrão salvo: '+fmtRestDur(v)+'.'; state.restLeft=v; state.restTotal=v; renderRestModal();
 }
-function finishMission(){
-  const m=state.mission, u=state.user, b=currentBoss();
+// Recompensa de uma missão (fórmula do servidor, actions.ts): +50 base; por
+// série feita: distância: +10 + min + 5×km · duração: +10 + ceil(seg/30)×2 ·
+// força/reps: +10 + reps. Cada recorde novo: +25. Impulso de loot: +pct% uma
+// vez, teto 100%. Moedas: 20 + 2×séries + 10×recordes. Dano ao boss: HP/3
+// (+40 com 3+ séries do grupo da fraqueza). Aplica tudo no perfil (XP,
+// moedas, recordes, boss, loot do capítulo, conquistas) e devolve o resumo —
+// usado tanto pela missão solo (finishMission) quanto pela conjunta
+// (finishJointMission): cada um ganha o seu próprio XP/dano, como hoje.
+function applyMissionRewards(m){
+  const u=state.user, b=currentBoss();
   const today=new Date().toISOString().slice(0,10);
   const wk=weekStartOf(today);
-  // Fórmula do servidor (actions.ts): +50 base; por série feita:
-  // distância: +10 + min + 5×km · duração: +10 + ceil(seg/30)×2 · força/reps: +10 + reps.
-  // Cada recorde novo (peso/reps/volume/duração/distância) por exercício: +25.
-  // Impulso de loot: +pct% uma vez, teto 100%. Moedas: 20 + 2×séries + 10×recordes.
   let xp=50, vol=0, cardioMin=0, cardioKm=0, repsTotal=0, setsByMuscle={}, prCount=0, doneSets=0;
   const newRecords=[];
   const bestNow={};
@@ -736,18 +766,63 @@ function finishMission(){
   if(weekDays>=3 && !u.lootClaims.includes(wk+'-days')){ const it=chapterLoot(u,'days',wk); lootMsg+='<br>Loot (3 dias na semana): '+esc(it.name); }
   if(defeated){ defeatBoss(u,b); lootMsg+='<br><b>'+t('bossDown')+'</b> '+esc(b.name)+' — loot: '+esc(b.loot); }
   checkAchievements(u);
+  const durationMin=m.startedAt?Math.max(1,Math.round((Date.now()-m.startedAt)/60000)):0;
+  return {xp:xp,vol:vol,cardioMin:cardioMin,cardioKm:cardioKm,repsTotal:repsTotal,doneSets:doneSets,prCount:prCount,coins:coins,dmg:dmg,defeated:defeated,leveledUp:leveledUp,newRecords:newRecords,lootMsg:lootMsg,boostPct:boostPct,boostBonus:boostBonus,doneExercises:doneExercises,durationMin:durationMin,date:today,bossId:b.id};
+}
+function recordWorkoutSupabase(m,s,u){
+  if(MODE!=='supabase' || !state.user.supabaseId) return;
+  supabaseInsert('workouts',{owner:state.user.supabaseId,routine_name:m.routineName,xp:s.xp,volume_kg:s.vol,cardio_min:s.cardioMin,cardio_km:s.cardioKm,sets:s.doneExercises,boss_damage:s.dmg,boss_defeated:s.defeated});
+  if(s.defeated) supabaseInsert('boss_defeats',{owner:state.user.supabaseId,boss_id:s.bossId,chapter:u.chapter,cycle:u.cycle});
+  syncProfileToSupabase();
+}
+function finishMission(){
+  const m=state.mission, u=state.user;
+  if(m.jointId){ finishJointMission(); return; }
+  const s=applyMissionRewards(m);
   saveDB(); state.mission=null; state.missionFull=false; closeModal(); go('treino'); // volta à lista normal atrás do modal de resultado
-  if(MODE==='supabase' && state.user.supabaseId){ supabaseInsert('workouts',{owner:state.user.supabaseId,routine_name:m.routineName,xp:xp,volume_kg:vol,cardio_min:cardioMin,cardio_km:cardioKm,sets:doneExercises,boss_damage:dmg,boss_defeated:defeated}); if(defeated) supabaseInsert('boss_defeats',{owner:state.user.supabaseId,boss_id:b.id,chapter:u.chapter,cycle:u.cycle}); syncProfileToSupabase(); }
-  showModal(`<h3>${t('missionDone')}</h3><p style="font-size:34px;text-align:center" class="sage"><b>+${xp} XP</b></p>
-  ${boostPct>0?`<p class="small gold" style="text-align:center">Impulso de loot (+${boostPct}%): +${boostBonus} XP extras</p>`:''}
-  ${leveledUp?`<p class="sage" style="text-align:center"><b>Subiu para o nível ${u.level}!</b></p>`:''}
-  ${defeated?`<p class="terra" style="text-align:center"><b>O boss caiu nesta semana!</b></p>`:''}
-  <div class="grid2"><div class="card">${ic('coin',16)} Moedas<br><b>+${coins}</b></div><div class="card">${ic('trophy',16)} Recordes<br><b>${prCount}</b></div><div class="card">Volume<br><b>${fmtKg(vol)}</b></div><div class="card">Dano ao boss<br><b>${dmg}</b></div></div>
-  ${cardioMin>0||cardioKm>0?`<p class="small muted">Cardio: ${cardioMin} min · ${cardioKm} km</p>`:''}
-  ${newRecords.length?'<p class="small gold">'+newRecords.join('<br>')+'</p>':''}
-  ${lootMsg?`<p class="small">${lootMsg}</p>`:''}
+  recordWorkoutSupabase(m,s,u);
+  showModal(`<h3>${t('missionDone')}</h3><p style="font-size:34px;text-align:center" class="sage"><b>+${s.xp} XP</b></p>
+  ${s.boostPct>0?`<p class="small gold" style="text-align:center">Impulso de loot (+${s.boostPct}%): +${s.boostBonus} XP extras</p>`:''}
+  ${s.leveledUp?`<p class="sage" style="text-align:center"><b>Subiu para o nível ${u.level}!</b></p>`:''}
+  ${s.defeated?`<p class="terra" style="text-align:center"><b>O boss caiu nesta semana!</b></p>`:''}
+  <div class="grid2"><div class="card">${ic('coin',16)} Moedas<br><b>+${s.coins}</b></div><div class="card">${ic('trophy',16)} Recordes<br><b>${s.prCount}</b></div><div class="card">Volume<br><b>${fmtKg(s.vol)}</b></div><div class="card">Dano ao boss<br><b>${s.dmg}</b></div></div>
+  ${s.cardioMin>0||s.cardioKm>0?`<p class="small muted">Cardio: ${s.cardioMin} min · ${s.cardioKm} km</p>`:''}
+  ${s.newRecords.length?'<p class="small gold">'+s.newRecords.join('<br>')+'</p>':''}
+  ${s.lootMsg?`<p class="small">${s.lootMsg}</p>`:''}
   <div class="row"><button class="primary" onclick="closeModal();go('home')">Voltar ao início</button><button onclick="closeModal();go('backpack')">Abrir mochila</button></div>`);
 }
+// Concluir a parte de UM dos dois no treino conjunto: o XP/dano ao boss é
+// o da própria missão (applyMissionRewards, igual à solo) e as séries ficam
+// guardadas por dono. Terminar primeiro NÃO encerra para o outro: quem
+// termina vê "aguardando o parceiro"; quando o segundo termina, o resultado
+// comparativo é montado e mostrado aos dois (ao segundo, na hora; ao
+// primeiro, como notificação ao abrir o app / no Social e no Histórico).
+function finishJointMission(){
+  const m=state.mission, u=state.user;
+  const j=db.joint.find(x=>x.id===m.jointId);
+  const s=applyMissionRewards(m);
+  saveDB(); state.mission=null; state.missionFull=false; closeModal();
+  recordWorkoutSupabase(m,s,u);
+  if(!j){ go('treino'); return; }
+  const mySets=[];
+  s.doneExercises.forEach(ex=>ex.sets.forEach(set=>mySets.push({exercise:ex.id,reps:set.reps||0,weight:set.weight||0,seconds:set.seconds||0,min:set.min||0,km:set.km||0,kind:set.kind||'weight'})));
+  j.sets[u.email]=mySets;
+  const fin={xp:s.xp,volumeKg:s.vol,repsTotal:s.repsTotal,sets:s.doneSets,cardioMin:Math.round(s.cardioMin*10)/10,cardioKm:Math.round(s.cardioKm*100)/100,durationMin:s.durationMin,coins:s.coins,prCount:s.prCount,date:s.date};
+  const meIsHost=j.host===u.email;
+  if(meIsHost) j.hostFinished=fin; else j.guestFinished=fin;
+  const both=!!(j.hostFinished && j.guestFinished);
+  if(both){ j.result=buildJointResult(j); j.status='done'; j.resultSeen=[u.email]; }
+  saveDB();
+  if(MODE==='supabase' && j.supabaseId){
+    mySets.forEach(set=>supabaseInsert('joint_sets',{joint_id:j.supabaseId,user_id:state.user.supabaseId,exercise_id:set.exercise,reps:set.reps,weight_kg:set.weight,duration_s:(set.seconds||0)+(set.min?set.min*60:0),distance_km:set.km||0}));
+    supabaseUpdate('joint_workouts',{status:j.status,host_finished:j.hostFinished,guest_finished:j.guestFinished,result:j.result,finished_at:both?new Date().toISOString():null},j.supabaseId);
+  }
+  if(both){ go('social'); showJointResult(j.id); return; }
+  const otherName=meIsHost?j.guestName:j.hostName;
+  go('social');
+  showModal(`<h3>${t('missionDone')} — +${s.xp} XP</h3><p>Você terminou o treino conjunto <b>${esc(j.routineName)}</b>!</p><p class="muted">Volume: <b>${fmtKg(s.vol)}</b> · ${s.doneSets} séries · ${s.repsTotal} reps · ${s.durationMin} min</p><p><b>Aguardando ${esc(otherName)} terminar…</b></p><p class="small muted">Assim que os dois terminarem, vocês recebem o resultado comparativo do treino — e ele fica salvo no Histórico para rever quando quiser.</p><div class="row"><button class="primary" onclick="closeModal();go('social')">Ok</button><button onclick="closeModal();openJoint('${j.id}')">Ver o treino conjunto</button></div>`);
+}
+
 // ---------- Guia de exercício (bonequinho animado, protótipo diagrams.tsx) ----------
 function guideTemplateFor(e){
   if(!e || !e.guide) return null;
@@ -893,6 +968,11 @@ function viewSocial(){
   <details class="collapse" ${pin.length?'open':''}><summary>Pedidos de amizade ${pin.length?`(${pin.length} para responder)`:'(nenhum pendente)'}</summary>
     ${pin.map(r=>{ const f=db.users[r.from]; return `<div class="exRow"><span><b>${esc(f?f.heroName:r.from)}</b> · <span class="gold">${esc(f?f.code:'')}</span><br><span class="muted small">Quer entrar para a sua guilda</span></span><span><button class="primary" onclick="respondFriendRequest('${r.id}',true)">Aceitar</button> <button onclick="respondFriendRequest('${r.id}',false)">Recusar</button></span></div>`; }).join('')||'<p class="muted">Ninguém pediu para entrar na sua guilda.</p>'}
     ${pout.map(r=>{ const f=db.users[r.to]; return `<div class="exRow"><span><b>${esc(f?f.heroName:r.to)}</b> · <span class="gold">${esc(f?f.code:'')}</span><br><span class="muted small">Pedido enviado — aguardando a resposta</span></span><span><span class="pill">Pendente</span> <button onclick="cancelFriendRequest('${r.id}')">Cancelar</button></span></div>`; }).join('')}
+  </details>
+  <details class="collapse" ${jointPendingIncoming().length?'open':''}><summary>Convites de treino conjunto ${jointPendingIncoming().length?`(${jointPendingIncoming().length} para responder)`:'(nenhum pendente)'}</summary>
+    <p class="small muted">Quando alguém te convida para treinar junto, o convite aparece aqui — aceite ou recuse. Mesmos exercícios para os dois, cada um com os próprios pesos e reps.</p>
+    ${jointPendingIncoming().map(j=>`<div class="exRow"><span><b>${esc(j.hostName)}</b> te convidou<br><span class="muted small">${esc(j.routineName)} · ${j.exercises.length} exercícios</span></span><span><button class="primary" onclick="respondJointInvite('${j.id}',true)">Aceitar</button> <button onclick="respondJointInvite('${j.id}',false)">Recusar</button></span></div>`).join('')||'<p class="muted">Nenhum convite de treino conjunto pendente.</p>'}
+    ${jointUnseenResults().map(j=>`<div class="exRow"><span><b>Resultado pronto!</b><br><span class="muted small">${esc(j.routineName)} com ${esc(jointOtherName(j))} — os dois terminaram</span></span><button class="primary" onclick="showJointResult('${j.id}')">Ver resultado</button></div>`).join('')}
   </details>
   <details class="collapse" open><summary>Meu código de heroína</summary>
     <p style="font-family:Oswald;font-size:26px;color:var(--gold);letter-spacing:.08em;text-align:center">${esc(u.code)}</p>
@@ -1060,43 +1140,218 @@ function rankingView(){
   ${top.length?top.map((u,i)=>row(u,i)).join(''):'<p class="muted">Sem pontos neste mês ainda — conclua uma missão para entrar no ranking.</p>'}
   ${meIdx>=10?`<p class="small muted">···</p>${row(pool[meIdx],meIdx)}`:''}`;
 }
+// ---------- Treino conjunto ----------
+// Fluxo (a Mah pediu assim; o protótipo não tinha convite — lá o treino
+// conjunto começava direto): convite -> o outro aceita ou recusa -> os dois
+// treinam os MESMOS exercícios, cada um com os PRÓPRIOS dados (pesos/reps/
+// séries/duração/km), na missão em tela cheia -> cada um conclui no seu
+// tempo -> quando os DOIS terminam, os dois recebem o resultado comparativo
+// (pop-up + salvo no Histórico). Quem termina primeiro vê "aguardando o
+// parceiro", nunca o comparativo antes da hora.
+// Status: 'pending' (convite), 'active' (aceito), 'declined' (recusado),
+// 'done' (os dois terminaram, com result). Entradas antigas sem status
+// (criadas antes do convite) valem como 'active'.
+function jointStatus(j){ return j.status || (j.done?'done':'active'); }
+function jointOther(j){ return j.host===state.user.email?j.guest:j.host; }
+function jointOtherName(j){ return j.host===state.user.email?j.guestName:j.hostName; }
+function jointMyFinish(j){ return j.host===state.user.email?j.hostFinished:j.guestFinished; }
+function jointPartnerFinish(j){ return j.host===state.user.email?j.guestFinished:j.hostFinished; }
+function jointPendingIncoming(){ if(!state.user) return []; return (db.joint||[]).filter(j=>jointStatus(j)==='pending' && j.guest===state.user.email); }
+function jointPendingOutgoing(){ if(!state.user) return []; return (db.joint||[]).filter(j=>jointStatus(j)==='pending' && j.host===state.user.email); }
+function jointUnseenResults(){ if(!state.user) return []; return (db.joint||[]).filter(j=>jointStatus(j)==='done' && j.result && !(j.resultSeen||[]).includes(state.user.email)); }
+// Ao entrar no app, se há um resultado comparativo que esta pessoa ainda
+// não viu, ele abre sozinho uma vez (é a notificação do "seu parceiro
+// terminou — o resultado está pronto").
+function maybeShowJointResult(){
+  if(state.jointResultShown || !state.user) return;
+  const j=jointUnseenResults()[0]; if(!j) return;
+  state.jointResultShown=true;
+  showJointResult(j.id);
+}
 function jointView(){
   const fr=friends();
-  return `<p class="small muted">Mesmos exercícios para os dois — cada um registra as próprias séries, reps e cargas.</p>
-  ${db.joint.filter(j=>j.host===state.user.email||j.guest===state.user.email).map(j=>`<div class="exRow"><span><b>${esc(j.routineName)}</b><br><span class="muted small">${esc(j.hostName)}: ${(j.sets[j.host]||[]).length} séries · ${esc(j.guestName)}: ${(j.sets[j.guest]||[]).length} séries</span></span><span>${j.done?'<span class="pill sage">Concluído</span>':''} <button onclick="openJoint('${j.id}')">Abrir</button></span></div>`).join('')||'<p class="muted">Nenhum treino conjunto ainda. Crie um e convide um amigo da guilda.</p>'}
+  const mine=(db.joint||[]).filter(j=>j.host===state.user.email||j.guest===state.user.email);
+  const row=j=>{
+    const st=jointStatus(j);
+    const hostSets=(j.sets[j.host]||[]).length, guestSets=(j.sets[j.guest]||[]).length;
+    let badge='', btn='';
+    if(st==='pending'){
+      if(j.host===state.user.email){ badge='<span class="pill">Aguardando aceite</span>'; btn=`<button onclick="cancelJointInvite('${j.id}')">Cancelar convite</button>`; }
+      else { badge='<span class="pill gold">Convite para você</span>'; btn=`<button class="primary" onclick="respondJointInvite('${j.id}',true)">Aceitar</button> <button onclick="respondJointInvite('${j.id}',false)">Recusar</button>`; }
+    } else if(st==='declined'){
+      if(j.host===state.user.email){ badge='<span class="pill">Recusado</span>'; btn=`<button onclick="dismissJoint('${j.id}')">Entendi</button>`; }
+      else return '';
+    } else if(st==='done'){
+      const seen=!(j.resultSeen||[]).includes(state.user.email);
+      badge=seen?'<span class="pill gold">Resultado pronto!</span>':'<span class="pill sage">Concluído</span>';
+      btn=`<button class="primary" onclick="showJointResult('${j.id}')">Ver resultado</button>`;
+    } else if(st==='active'){
+      const meDone=!!jointMyFinish(j);
+      badge=meDone?'<span class="pill">Você terminou — aguardando parceiro</span>':'<span class="pill sage">Em andamento</span>';
+      btn=meDone?`<button onclick="openJoint('${j.id}')">Ver treino</button>`:`<button class="primary" onclick="startJointMission('${j.id}')">Treinar juntos</button>`;
+    }
+    return `<div class="exRow"><span><b>${esc(j.routineName)}</b><br><span class="muted small">${esc(j.hostName)}: ${hostSets} séries · ${esc(j.guestName)}: ${guestSets} séries</span></span><span>${badge} ${btn}</span></div>`;
+  };
+  return `<p class="small muted">Mesmos exercícios para os dois — cada um registra as próprias séries, reps e cargas. O convite precisa ser aceito antes de treinar.</p>
+  ${mine.map(row).join('')||'<p class="muted">Nenhum treino conjunto ainda. Crie um e convide um amigo da guilda.</p>'}
   <div class="row"><select id="jointFriend">${fr.map(f=>`<option value="${esc(f.email)}">${esc(f.heroName)}</option>`).join('')}</select>
   <select id="jointRoutine">${state.user.routines.map(r=>`<option>${esc(r.name)}</option>`).join('')}</select>
   <button class="primary" onclick="createJoint()">+ Novo treino conjunto</button></div>`;
 }
 function createJoint(){
   const guest=$('#jointFriend').value, routine=$('#jointRoutine').value; if(!guest) return alert('Adicione um amigo primeiro.');
-  const j={id:'j'+Date.now(),host:state.user.email,hostName:state.user.heroName,guest,guestName:(findUserByKey(guest)||{}).heroName||guest,routineName:'Treino conjunto — '+routine,exercises:(state.user.routines.find(r=>r.name===routine)||{exercises:[]}).exercises,sets:{}};
+  const guestUser=findUserByKey(guest);
+  const j={id:'j'+Date.now(),host:state.user.email,hostName:state.user.heroName,guest,guestName:(guestUser||{}).heroName||guest,routineName:'Treino conjunto — '+routine,exercises:(state.user.routines.find(r=>r.name===routine)||{exercises:[]}).exercises,sets:{},status:'pending',createdAt:new Date().toISOString(),hostFinished:null,guestFinished:null,result:null,resultSeen:[]};
   db.joint.push(j); saveDB();
-  if(MODE==='supabase' && state.user.supabaseId && db.users[guest] && db.users[guest].supabaseId){ supabaseInsert('joint_workouts',{host_id:state.user.supabaseId,guest_id:db.users[guest].supabaseId,routine_name:routine,exercises:j.exercises}).then(r=>{ if(r) j.supabaseId=r.id; }); }
-  alert('Treino conjunto criado! Bora treinar juntos.');
-  openJoint(j.id);
+  if(MODE==='supabase' && state.user.supabaseId && db.users[guest] && db.users[guest].supabaseId){
+    supabaseInsert('joint_workouts',{host_id:state.user.supabaseId,guest_id:db.users[guest].supabaseId,routine_name:routine,exercises:j.exercises,status:'pending'}).then(r=>{ if(r){ j.supabaseId=r.id; saveDB(); } });
+  }
+  alert('Convite de treino conjunto enviado para '+j.guestName+'! Assim que aceitar, vocês treinam juntos — mesmos exercícios, dados individuais.');
+  go('social');
 }
+async function respondJointInvite(id,accept){
+  const j=db.joint.find(x=>x.id===id); if(!j) return;
+  if(accept){
+    j.status='active';
+    if(MODE==='supabase' && j.supabaseId) await supabaseUpdate('joint_workouts',{status:'active'},j.supabaseId);
+    saveDB();
+    alert('Treino conjunto aceito! Bora treinar juntos — mesmos exercícios, cada um com os próprios pesos e reps.');
+    startJointMission(id);
+  } else {
+    j.status='declined';
+    if(MODE==='supabase' && j.supabaseId) await supabaseUpdate('joint_workouts',{status:'declined'},j.supabaseId);
+    saveDB();
+    alert('Convite recusado. Quem convidou vai saber que você não topou desta vez.');
+    go('social');
+  }
+}
+async function cancelJointInvite(id){
+  const j=db.joint.find(x=>x.id===id); if(!j) return;
+  db.joint=db.joint.filter(x=>x.id!==id); saveDB();
+  if(MODE==='supabase' && j.supabaseId && sb){ try{ await sb.from('joint_workouts').delete().eq('id',j.supabaseId); }catch(e){ console.warn('cancelJointInvite supabase falhou', e); } }
+  go('social');
+}
+function dismissJoint(id){ db.joint=db.joint.filter(x=>x.id!==id); saveDB(); go('social'); }
+// Detalhe do treino conjunto: status, exercícios e as séries de cada um
+// (lado a lado), sem campo de registro manual — as séries entram pela
+// missão em tela cheia, com os dados de cada um.
 function openJoint(id){
   const j=db.joint.find(x=>x.id===id); if(!j) return;
-  const other=j.host===state.user.email?j.guest:j.host;
-  const otherName=j.host===state.user.email?j.guestName:j.hostName;
-  const setLine=s=>{ const e=exById(s.exercise); if(s.km) return (s.min||0)+' min · '+s.km+' km'; if(s.seconds) return s.seconds+'s'; if(s.weight) return (s.reps||0)+'×'+s.weight+' kg'; return (s.reps||0)+' reps'; };
+  const st=jointStatus(j);
+  const setLine=s=>{ if((s.km||0)>0) return (s.min||0)+' min · '+s.km+' km'; if((s.seconds||0)>0) return s.seconds+'s'; if((s.weight||0)>0) return (s.reps||0)+'×'+s.weight+' kg'; return (s.reps||0)+' reps'; };
+  const exIds=(j.exercises||[]).map(e=>typeof e==='string'?e:e.id);
+  let action='';
+  if(st==='pending' && j.guest===state.user.email) action=`<button class="primary" onclick="respondJointInvite('${id}',true)">Aceitar o convite</button> <button onclick="respondJointInvite('${id}',false)">Recusar</button>`;
+  else if(st==='pending') action=`<p class="muted small">Aguardando ${esc(j.guestName)} aceitar o convite…</p><button onclick="cancelJointInvite('${id}')">Cancelar convite</button>`;
+  else if(st==='declined') action=`<p class="muted">${esc(j.guestName)} recusou este treino conjunto.</p><button onclick="dismissJoint('${id}')">Entendi</button>`;
+  else if(st==='done') action=`<button class="primary" onclick="showJointResult('${id}')">Ver resultado comparativo</button>`;
+  else if(jointMyFinish(j)) action=`<p><b>Você já terminou!</b> Aguardando ${esc(jointOtherName(j))} terminar para o resultado comparativo aparecer.</p>`;
+  else action=`<button class="primary" onclick="startJointMission('${id}')">Treinar juntos</button>`;
   showModal(`<h3>Treino conjunto — ${esc(j.routineName)}</h3><p class="muted">${esc(j.hostName)} + ${esc(j.guestName)} · mesmos exercícios, séries individuais</p>
-  ${j.exercises.map(eid=>{ const e=exById(typeof eid==='string'?eid:eid.id); const exId=typeof eid==='string'?eid:eid.id;
+  ${st==='active'&&jointMyFinish(j)?`<p class="pill sage">Você terminou — aguardando ${esc(jointOtherName(j))}</p>`:''}
+  ${exIds.map(exId=>{ const e=exById(exId);
     const mine=(j.sets[state.user.email]||[]).filter(s=>s.exercise===exId);
-    const theirs=(j.sets[other]||[]).filter(s=>s.exercise===exId);
+    const theirs=(j.sets[jointOther(j)]||[]).filter(s=>s.exercise===exId);
     return `<div class="card"><b>${esc(e?e.name:exId)}</b>
     <p class="small sage"><b>Você</b>: ${mine.map(setLine).join(' · ')||'—'}</p>
-    <p class="small gold"><b>${esc(otherName)}</b>: ${theirs.map(setLine).join(' · ')||'—'}</p>
-    ${j.done?'':`<div class="row"><input id="jr-${exId}-reps" type="number" placeholder="Reps" style="width:90px"><input id="jr-${exId}-kg" type="number" placeholder="kg" style="width:90px"><button onclick="logJointSetForm('${id}','${exId}')">Registrar minha série</button></div>`}</div>`; }).join('')}
-  <div class="row">${j.done?'':`<button class="primary" onclick="finishJoint('${id}')">Concluir treino conjunto</button>`}<button onclick="removeJoint('${id}')">Remover</button><button onclick="closeModal()">Fechar</button></div>`);
+    <p class="small gold"><b>${esc(jointOtherName(j))}</b>: ${theirs.map(setLine).join(' · ')||'—'}</p></div>`; }).join('')}
+  <div class="row">${action}<button onclick="closeModal()">Fechar</button></div>`);
 }
-function logJointSet(jid,eid){
-  const j=db.joint.find(x=>x.id===jid); const reps=parseInt(prompt('Reps:','10')||'10',10);
-  (j.sets[state.user.email]=j.sets[state.user.email]||[]).push({exercise:eid,reps:reps}); saveDB();
-  if(MODE==='supabase' && j.supabaseId && state.user.supabaseId) supabaseInsert('joint_sets',{joint_id:j.supabaseId,user_id:state.user.supabaseId,exercise_id:eid,reps:reps});
-  closeModal(); alert('Série registrada no treino conjunto!');
+// Começar a parte de quem está logado no treino conjunto: a missão em tela
+// cheia (a mesma da solo) com os exercícios do convite e os valores da
+// rotina como sugestão inicial — cada um insere os PRÓPRIOS pesos/reps.
+function startJointMission(id){
+  const j=db.joint.find(x=>x.id===id); if(!j) return;
+  if(jointStatus(j)!=='active'){ alert('Este treino conjunto ainda não foi aceito pelos dois.'); return; }
+  if(jointMyFinish(j)){ alert('Você já terminou este treino conjunto — aguardando seu parceiro.'); openJoint(id); return; }
+  if(state.mission){ askReplaceMission('começar o treino conjunto “'+j.routineName+'”','startJointMission(\''+id+'\')'); return; }
+  const exs=(j.exercises||[]).map(e=>{
+    if(typeof e==='string') return {id:e,sets:[],defSets:3,defReps:10,defWeight:20};
+    return {id:e.id||e.exerciseId,sets:[],defSets:e.sets||3,defReps:e.reps||10,defWeight:e.weightKg||e.weight||0};
+  });
+  state.mission={routineName:j.routineName,exercises:exs,day:(new Date().getDay()+6)%7+1,startedAt:Date.now(),jointId:id};
+  state.missionFull=true; scrollTop(); go('treino');
 }
+// --- Resultado comparativo ---
+// Totais por pessoa, a partir das séries guardadas por dono (mesma base do
+// XP/volume da missão solo). Por exercício: volume (kg) quando há carga,
+// senão km, senão segundos, senão reps — a barra usa a mesma métrica dos dois.
+function jointSideTotals(j,email){
+  const sets=(j.sets[email]||[]);
+  let volumeKg=0, reps=0, min=0, km=0, seconds=0;
+  sets.forEach(s=>{ volumeKg+=(s.reps||0)*(s.weight||0); reps+=s.reps||0; min+=s.min||0; km+=s.km||0; seconds+=s.seconds||0; });
+  return {volumeKg:volumeKg,reps:reps,sets:sets.length,min:min,km:km,seconds:seconds};
+}
+function buildJointResult(j){
+  const h=j.hostFinished||{}, g=j.guestFinished||{};
+  const perExercise=(j.exercises||[]).map(e=>{
+    const exId=typeof e==='string'?e:e.id;
+    const hs=jointSideTotals({sets:{[j.host]:(j.sets[j.host]||[]).filter(s=>s.exercise===exId)}} ,j.host);
+    const gs=jointSideTotals({sets:{[j.guest]:(j.sets[j.guest]||[]).filter(s=>s.exercise===exId)}} ,j.guest);
+    return {id:exId,name:(exById(exId)||{}).name||exId,host:hs,guest:gs};
+  });
+  const totals={
+    volume:{host:h.volumeKg||0,guest:g.volumeKg||0},
+    sets:{host:h.sets||0,guest:g.sets||0},
+    reps:{host:h.repsTotal||0,guest:g.repsTotal||0},
+    xp:{host:h.xp||0,guest:g.xp||0},
+    duration:{host:h.durationMin||0,guest:g.durationMin||0},
+  };
+  const winners={};
+  let hostWins=0, guestWins=0;
+  Object.keys(totals).forEach(k=>{ const t=totals[k];
+    winners[k]=t.host>t.guest?'host':t.guest>t.host?'guest':'tie';
+    if(winners[k]==='host') hostWins++; else if(winners[k]==='guest') guestWins++;
+  });
+  return {date:new Date().toISOString().slice(0,10),host:{...h},guest:{...g},perExercise:perExercise,totals:totals,winners:winners,overall:hostWins>guestWins?'host':guestWins>hostWins?'guest':'tie',hostWins:hostWins,guestWins:guestWins};
+}
+function showJointResult(id){
+  const j=db.joint.find(x=>x.id===id); if(!j || !j.result) return;
+  const r=j.result;
+  if(!(j.resultSeen||[]).includes(state.user.email)){ j.resultSeen.push(state.user.email); saveDB(); }
+  const hostName=j.hostName, guestName=j.guestName;
+  const meIsHost=j.host===state.user.email;
+  const metricRows=[
+    {key:'volume',label:'Volume total',fmt:v=>fmtKg(v)},
+    {key:'sets',label:'Séries feitas',fmt:v=>String(v)},
+    {key:'reps',label:'Repetições',fmt:v=>String(v)},
+    {key:'xp',label:'XP ganho',fmt:v=>'+'+v+' XP'},
+    {key:'duration',label:'Tempo de treino',fmt:v=>v+' min'},
+  ];
+  const metricLabel={volume:'Mais volume',sets:'Mais séries',reps:'Mais reps',xp:'Mais XP',duration:'Mais tempo de treino'};
+  const winnerName=w=>w==='host'?hostName:w==='guest'?guestName:'Empate';
+  const barRow=(label,hv,gv,fmt)=>{
+    const mx=Math.max(1,hv,gv);
+    return `<p style="margin:10px 0 2px"><b>${label}</b></p>
+    <div class="graphRow"><span>${esc(hostName)} — ${fmt(hv)}</span><span>${esc(guestName)} — ${fmt(gv)}</span></div>
+    <div class="bar"><i style="width:${Math.round(hv/mx*100)}%"></i></div>
+    <div class="bar"><i style="width:${Math.round(gv/mx*100)}%;background:var(--gold)"></i></div>`;
+  };
+  const overallText=r.overall==='tie'
+    ?'Empate — dupla imbatível! Os dois arrasaram no mesmo treino.'
+    :(meIsHost===(r.overall==='host')?'Você levou o destaque deste treino!':'Destaque deste treino: '+winnerName(r.overall)+'!');
+  showModal(`<h3>${ic('users',18)} Resultado do treino conjunto</h3>
+  <p class="muted">${esc(j.routineName)} · ${r.date} · ${esc(hostName)} + ${esc(guestName)}</p>
+  <p class="gold" style="text-align:center;font-size:18px"><b>${esc(overallText)}</b></p>
+  <p class="small muted" style="text-align:center">${esc(hostName)} ${r.hostWins} × ${r.guestWins} ${esc(guestName)} · ${ic('sword',13)} você (verde) × ${esc(jointOtherName(j))} (dourado) — barras em % do maior.</p>
+  <div class="grid2"><div class="card">${esc(hostName)}<br><b>${fmtKg(r.totals.volume.host)}</b> · ${r.totals.sets.host} séries · +${r.totals.xp.host} XP</div><div class="card">${esc(guestName)}<br><b>${fmtKg(r.totals.volume.guest)}</b> · ${r.totals.sets.guest} séries · +${r.totals.xp.guest} XP</div></div>
+  <h4>Quem levou cada parte</h4>
+  ${metricRows.map(m=>{ const t=r.totals[m.key]; const w=r.winners[m.key];
+    return `<div class="exRow"><span>${m.label}</span><span>${w==='tie'?'Empate':esc(metricLabel[m.key])+': <b>'+esc(winnerName(w))+'</b>'}</span></div>`; }).join('')}
+  <h4>Totais do treino</h4>
+  ${metricRows.map(m=>barRow(m.label,r.totals[m.key].host,r.totals[m.key].guest,m.fmt)).join('')}
+  <h4>Por exercício</h4>
+  ${r.perExercise.map(pe=>{
+    const hv=pe.host.volumeKg>0||pe.guest.volumeKg>0?pe.host.volumeKg:pe.host.km>0||pe.guest.km>0?pe.host.km:pe.host.seconds>0||pe.guest.seconds>0?pe.host.seconds:pe.host.reps;
+    const gv=pe.host.volumeKg>0||pe.guest.volumeKg>0?pe.guest.volumeKg:pe.host.km>0||pe.guest.km>0?pe.guest.km:pe.host.seconds>0||pe.guest.seconds>0?pe.guest.seconds:pe.guest.reps;
+    const unit=pe.host.volumeKg>0||pe.guest.volumeKg>0?'kg':pe.host.km>0||pe.guest.km>0?'km':pe.host.seconds>0||pe.guest.seconds>0?'s':'reps';
+    const fmt=v=>unit==='kg'?fmtKg(v):v+' '+unit;
+    return barRow(pe.name,hv,gv,fmt);
+  }).join('')||'<p class="muted">Sem séries registradas.</p>'}
+  <p class="small muted">Este resultado fica salvo no Histórico — toque no treino conjunto lá para rever este gráfico.</p>
+  <div class="row"><button class="primary" onclick="closeModal();go('historico')">Ver no histórico</button><button onclick="closeModal()">Fechar</button></div>`);
+}
+
 // ---------- Painel ----------
 function viewPainel(){
   const u=state.user;
@@ -1139,6 +1394,7 @@ function viewHistorico(){
   return `<div class="card"><h3>Crônicas de batalha</h3>
   <div class="card"><h3>Feitos e recordes pessoais</h3>${Object.entries(u.records||{}).map(([id,r])=>{ const e=exById(id); return `<div class="exRow"><span onclick="guideModal('${id}')" style="cursor:pointer"><b>${esc(e.name)}</b><br><span class="muted small">${recLabel(r)}</span></span></div>`; }).join('')||'<p class="muted">Nenhum recorde ainda.</p>'}</div>
   <div class="card"><h3>Bosses derrotados</h3><div class="row">${u.bossDefeats.map(d=>{ const b=D.BOSSES.find(x=>x.id===d.bossId); return b?`<span style="position:relative"><img class="bossThumb defeated" src="assets/boss-${b.img}.webp" alt="${esc(b.name)}" title="${esc(b.name)} — cap. ${d.chapter}" onclick="defeatModal('${d.bossId}',${d.chapter},'${d.date}',${d.cycle||1})"><span class="pill" style="position:absolute;right:-4px;bottom:-4px">${d.chapter}</span></span>`:''; }).join('')||'<p class="muted">Nenhum boss derrotado ainda — vença o boss do capítulo para ele aparecer aqui.</p>'}</div></div>
+  <div class="card"><h3>Treinos conjuntos</h3>${(db.joint||[]).filter(j=>jointStatus(j)==='done' && j.result && (j.host===u.email||j.guest===u.email)).map(j=>`<div class="exRow"><span><b>${esc(j.routineName)}</b><br><span class="muted small">${esc(j.hostName)} + ${esc(j.guestName)} · ${j.result.date} · ${esc(j.hostName)} ${j.result.hostWins} × ${j.result.guestWins} ${esc(j.guestName)}</span></span><button class="primary" onclick="showJointResult('${j.id}')">Ver resultado</button></div>`).join('')||'<p class="muted">Nenhum treino conjunto concluído ainda — quando os dois terminarem um treino conjunto, o resultado comparativo fica aqui para rever.</p>'}</div>
   <div class="card"><h3>Missões concluídas</h3>${u.workouts.slice().reverse().map(w=>`<details class="collapse"><summary>${esc(w.routineName)} · ${w.date} · +${w.xp} XP</summary><p class="small muted">${w.sets? w.sets.length+' exercícios':''} · ${fmtKg(w.volumeKg||0)}${w.cardioMin?` · ${w.cardioMin} min Cardio`:''}${w.cardioKm?` · ${w.cardioKm} km`:''}${w.prCount?` · ${w.prCount} recorde(s)`:''}</p>${(w.sets||[]).map(ex=>{ const e=exById(ex.id); return `<div class="exRow"><span>${esc(e?e.name:ex.id)}</span><span class="small">${ex.sets.map(s=>setLabel(s)).join(' · ')||'Nenhuma série marcada neste treino.'}</span></div>`; }).join('')}</details>`).join('')||'<p class="muted">Nenhuma batalha vencida ainda. Sua primeira missão concluída aparece aqui — junto com o XP que ela rendeu.</p>'}</div></div>`;
 }
 function toggleShowcase(id){ const u=state.user; u.showcase=u.showcase||[]; const i=u.showcase.indexOf(id); if(i>=0) u.showcase.splice(i,1); else { if(u.showcase.length>=5){ alert('Vitrine cheia — no máximo 5 medalhas.'); return; } u.showcase.push(id); } saveDB(); alert(t('showcaseSaved')); go('avatar'); }
@@ -1476,15 +1732,6 @@ function rankingEntries(scope){
   });
   return scoreRanking(entries);
 }
-function logJointSetForm(jid,eid){
-  const j=db.joint.find(x=>x.id===jid); if(!j) return;
-  const reps=parseInt(($('#jr-'+eid+'-reps')||{}).value||'10',10);
-  const kg=parseFloat(($('#jr-'+eid+'-kg')||{}).value||'0');
-  (j.sets[state.user.email]=j.sets[state.user.email]||[]).push({exercise:eid,reps:reps,weight:kg}); saveDB();
-  if(MODE==='supabase' && j.supabaseId && state.user.supabaseId) supabaseInsert('joint_sets',{joint_id:j.supabaseId,user_id:state.user.supabaseId,exercise_id:eid,reps:reps});
-  openJoint(jid);
-}
-function finishJoint(id){ const j=db.joint.find(x=>x.id===id); if(!j) return; j.done=true; saveDB(); closeModal(); alert('Treino conjunto concluído!'); go('social'); }
 function removeJoint(id){
   showModal(`<h3>Remover este treino conjunto?</h3><div class="row"><button class="primary" onclick="db.joint=db.joint.filter(x=>x.id!=='${id}');saveDB();closeModal();go('social')">Sim, remover</button><button onclick="closeModal()">Voltar</button></div>`);
 }
