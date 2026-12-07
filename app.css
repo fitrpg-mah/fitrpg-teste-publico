@@ -1,30 +1,120 @@
-/* FitRPG — Minimalismo Medieval (réplica do protótipo) */
-:root{--bg:#141210;--card:#1e1b18;--card2:#262220;--line:#3a332c;--text:#f2ead9;--muted:#b8ab90;--gold:#c9a227;--sage:#7fb069;--terra:#e0684e;--accent:#c9a227}
-[data-theme="light"]{--bg:#f4efe6;--card:#fffdf7;--card2:#efe8d8;--line:#d8cfba;--text:#221d16;--muted:#6b5f4c;--gold:#9a7b14;--sage:#4a7a3a;--terra:#c05030}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
-h1,h2,h3,.cond{font-family:Oswald,Inter,sans-serif;letter-spacing:.02em;margin:.2em 0}
-button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:10px;padding:10px 14px}
-button.primary{background:var(--gold);color:#171310;border-color:var(--gold);font-weight:700}
+/* FitRPG — Minimalismo Medieval (valores exatos do protótipo, theme.css) */
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root{--bg:#131210;--card:#1b1a17;--card2:#24221e;--line:#33302a;--text:#ede8dc;--muted:#a39c8d;--gold:#c9a86a;--gold-dim:#2e2a1e;--sage:#7fb069;--sage-dim:#22301f;--sage-ink:#131210;--terra:#d06a4a;--terra-dim:#33201a;--terra-line:#4a2f26;--accent:#7fb069}
+[data-theme="light"]{--bg:#f3efe4;--card:#fffdf6;--card2:#ece7d8;--line:#d9d2bf;--text:#26231d;--muted:#6f695c;--gold:#8a6d1f;--gold-dim:#f0e6c8;--sage:#4a7c59;--sage-dim:#dde8d8;--sage-ink:#ffffff;--terra:#b44a2e;--terra-dim:#f7e3da;--terra-line:#e3bda9;--accent:#4a7c59}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,.cond{font-family:Oswald,"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;margin:.2em 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--text);border-radius:10px;padding:10px 14px;min-height:36px}
+button.primary{background:var(--sage);color:var(--sage-ink);border-color:var(--sage);font-weight:700}
+button.goldBtn{background:var(--gold);color:#171310;border-color:var(--gold);font-weight:700}
+button:disabled{opacity:.5;cursor:not-allowed}
 input,select{font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
 #app{max-width:560px;margin:0 auto;padding:12px 14px 90px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
-.muted{color:var(--muted);font-size:13px}.gold{color:var(--gold)}.small{font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;box-shadow:none}
+.muted{color:var(--muted);font-size:13px}.gold{color:var(--gold)}.sage{color:var(--sage)}.terra{color:var(--terra)}.small{font-size:12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
 .bar{height:10px;background:var(--card2);border:1px solid var(--line);border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--sage)}
 .bar.hp>i{background:var(--terra)}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);z-index:10}
-.tabs button{flex:1;border:0;background:none;padding:12px 2px;font-size:12px;border-radius:0}
-.tabs button.on{color:var(--gold);font-weight:700}
-.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 10px;margin:2px;font-size:12px}
+.tabs button{flex:1;border:0;background:none;padding:8px 2px 10px;font-size:11px;border-radius:0;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button.on{color:var(--sage);font-weight:700}
+.tabs button svg{width:22px;height:22px}
+.tabs .dot{width:8px;height:8px;border-radius:50%;background:var(--sage);animation:xp-pulse 1.6s infinite}
+@keyframes xp-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.tabs .dot{animation:none}}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 10px;margin:2px;font-size:12px;background:none;color:var(--text);cursor:pointer}
+.chip.done{border-color:var(--sage);color:var(--sage)}
+.chip.today{border-color:var(--gold);color:var(--gold);font-weight:700}
+.chip.on{background:var(--sage);color:var(--sage-ink);border-color:var(--sage);font-weight:700}
+.chip.goldOn{background:var(--gold);color:#171310;border-color:var(--gold);font-weight:700}
 .pill{background:var(--gold);color:#171310;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:700}
+.pill.sage{background:var(--sage);color:var(--sage-ink)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
 .modal .sheet{background:var(--card);border:1px solid var(--line);border-radius:16px 16px 0 0;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:16px}
 .avatarBox{font-family:monospace;white-space:pre;line-height:1;text-align:center;font-size:14px}
-.bossArt{width:100%;height:150px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:52px}
+/* Logo oficial — fundo transparente, troca conforme o tema */
+.logoImg{width:min(320px,80vw);height:auto;display:block;margin:0 auto}
+.logoHeader{width:150px;height:auto;display:block}
+.logoLight{display:none}
+[data-theme="light"] .logoLight{display:block}
+[data-theme="light"] .logoDark{display:none}
+/* Boss: arte real do protótipo, nunca emoji */
+.bossArt{width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0f0d0c}
+.bossArt img{display:block;width:100%;height:220px;object-fit:cover;object-position:top center}
+.bossArt.tall img{height:280px}
+.bossThumb{width:56px;height:56px;border-radius:10px;object-fit:cover;object-position:top center;border:1px solid var(--line);cursor:pointer;flex:none}
+.bossThumb.defeated{outline:2px solid var(--gold)}
 .exRow{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
-.stick{width:100%;height:120px}
+.stick{width:100%;height:150px}
 .splash{text-align:center;padding:40px 10px}
 .logo{font-family:Oswald,sans-serif;font-size:44px;color:var(--gold);letter-spacing:.06em}
 .hidden{display:none!important}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-canvas.pixel{image-rendering:pixelated;width:180px;height:228px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+canvas.pixel{image-rendering:pixelated;width:168px;height:228px}
+.avatarWrap{text-align:center}
+.avatarWrap canvas{border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#2a2622,#171310)}
+/* Colunas proporcionais Boss / loot */
+.bossLoot{display:grid;grid-template-columns:1.15fr 1fr;gap:10px;align-items:start}
+@media (max-width:420px){.bossLoot{grid-template-columns:1fr}}
+.lootName{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+/* Carrossel horizontal de missões semanais */
+.carousel{display:flex;gap:8px;overflow-x:auto;padding:4px 2px;scroll-snap-type:x mandatory}
+.carousel .missionCard{flex:0 0 150px;scroll-snap-align:start;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card2)}
+/* Blocos que abrem/fecham */
+details.collapse{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;background:var(--card)}
+details.collapse summary{cursor:pointer;font-weight:700;font-family:Oswald,sans-serif;letter-spacing:.02em}
+details.collapse summary::-webkit-details-marker{display:none}
+details.collapse summary::after{content:" ▾";color:var(--gold)}
+/* Gaveta de pré-visualização de equipamento */
+.previewDrawer{display:flex;gap:12px;align-items:flex-start}
+.previewDrawer canvas{width:112px;height:152px;flex:none}
+/* Faixa da semana clicável */
+.weekStrip{display:flex;gap:6px}
+.weekStrip .chip{flex:1;text-align:center;padding:8px 2px}
+.weekCircles{display:flex;gap:6px;justify-content:space-between}
+.weekDay{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1}
+.weekDay .circle{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--card2);cursor:pointer}
+.weekDay .circle.done{background:var(--sage);color:var(--sage-ink);border-color:var(--sage)}
+.weekDay .circle.today{border:2px solid var(--gold)}
+.weekDay .lbl{font-size:10px;color:var(--muted)}
+/* Gráficos do Painel */
+.graphRow{display:flex;justify-content:space-between;font-size:13px;margin:6px 0 2px}
+.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.calGrid .day{border:1px solid var(--line);border-radius:8px;padding:6px 0;font-size:12px;cursor:pointer}
+.calGrid .day.done{background:var(--sage);color:var(--sage-ink);font-weight:700}
+.calGrid .day.today{border:2px solid var(--gold);color:var(--gold);font-weight:700}
+.calGrid .day.sel{border:2px solid var(--sage);background:var(--card2)}
+.calGrid .day.dim{opacity:.45}
+.calGrid .dayHead{border:0;color:var(--muted);font-size:11px;cursor:default}
+/* Ranking */
+.rankTop3{outline:2px solid var(--gold);border-radius:10px}
+.rankAvatar{width:44px;height:44px;border-radius:50%;overflow:hidden;flex:none;border:2px solid transparent}
+.rankAvatar canvas{width:44px;height:44px}
+.medalRow{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+.medalChip{flex:none;border:1px solid var(--gold);border-radius:99px;padding:4px 10px;font-size:12px}
+/* Guia de exercício */
+.guidePhase{text-align:center;font-weight:700;color:var(--gold)}
+.guideBtns{display:flex;gap:8px;justify-content:center;margin:8px 0}
+.stickWrap{border:1px solid var(--line);border-radius:12px;background:var(--card2);padding:6px}
+/* Quadrados de golpe no boss */
+.hitSq{display:inline-block;width:16px;height:16px;border:1px solid var(--terra);border-radius:3px;margin-right:4px;vertical-align:middle}
+.hitSq.done{background:var(--terra)}
+/* Grade de 4 estatísticas do herói */
+.statGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.statGrid button{border:1px solid var(--line);border-radius:12px;background:var(--card2);padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
+.statGrid button b{font-size:14px}
+.statGrid button svg{width:20px;height:20px}
+/* Tiles do menu do Painel */
+.tile{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px;margin:6px 0}
+.tile svg{width:24px;height:24px;flex:none}
+.tile b{display:block}
+.tile span{color:var(--muted);font-size:12px}
+/* Banner de anúncio (plano grátis) */
+.adBox{border:1px dashed var(--line);border-radius:12px;padding:12px;margin:10px 0;text-align:center}
+/* Feitos */
+.featRow{padding:8px 0;border-bottom:1px solid var(--line)}
+.featRow.earned{border:1px solid var(--gold);border-radius:10px;padding:8px;margin:6px 0}
+/* Rest timer */
+.restRing{width:132px;height:132px;border-radius:50%;border:6px solid var(--sage);margin:10px auto;display:flex;align-items:center;justify-content:center;font-size:34px;font-family:Oswald,sans-serif}
+.restRing.done{border-color:var(--gold);animation:xp-pulse 1.6s infinite}

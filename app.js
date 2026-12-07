@@ -1,44 +1,122 @@
-/* FitRPG pública de teste — lógica (modo local + Supabase opcional).
-   Regras replicadas do protótipo. Sem cobrança, sem API paga. */
+/* FitRPG pública de teste — lógica (modo local + Supabase).
+   Regras e dados replicados do protótipo (game.ts): XP, bosses, loot,
+   avatar pixel 56x76 (avatar.js), guias animados (guide.js).
+   Sem cobrança, sem API paga. */
 const D = window.FITRPG_DATA, CFG = window.FITRPG_CONFIG || {MODE:'local'};
+const AV = window.FITRPG_AVATAR, GUIDES = window.FITRPG_GUIDES || {};
 const $ = s => document.querySelector(s);
 const LS_KEY='fitrpg-public-v1', SES_KEY='fitrpg-public-session';
 let sb=null;
 if(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase){ try{ sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY); }catch(e){ sb=null; } }
 const MODE = sb ? 'supabase' : 'local';
 function t(k){ const lang=(state.user&&state.user.lang)||'pt-BR'; return (D.I18N[lang]&&D.I18N[lang][k])||D.I18N['pt-BR'][k]||k; }
-function heroWord(){ return state.user && state.user.base==='masculina' ? t('hero') : t('heroine'); }
-function fmtKg(v){ v=Math.round(v); if(v>=1000){ const k=v/1000; return (k%1?k.toFixed(1):k)+'k kg'; } return v+' kg'; }
-function xpForLevel(l){ return Math.round(100*Math.pow(l,1.5)); }
-function bossDamage(b){ return Math.ceil(b.hp/3); } // 3 missões para derrotar, sempre
+function heroWord(){ return state.user && state.user.avatar && state.user.avatar.bodyType==='masculino' ? t('hero') : t('heroine'); }
+function fmtKg(v){ v=Math.round(v||0); if(v>=1000){ const k=v/1000; return (k%1?k.toFixed(1):k)+'k kg'; } return v+' kg'; }
+// XP do protótipo: XP acumulado para ALCANÇAR o nível L = round(100*(L-1)^1.5); nível 1 = 0.
+function xpForLevel(l){ if(l<=1) return 0; return Math.round(100*Math.pow(l-1,1.5)); }
+function levelFromXp(xp){ let l=1; while(xpForLevel(l+1)<=xp) l++; return {level:l, into:xp-xpForLevel(l), need:xpForLevel(l+1)-xpForLevel(l)}; }
+function bossDamage(b){ return Math.round(b.hp/3); } // 3 missões para derrotar, sempre
+function shiftDateStr(ds,n){ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function weekStartOf(ds){ const d=new Date(ds+'T00:00:00'); const dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow); return d.toISOString().slice(0,10); }
+function calcStreak(u){ const days=new Set(u.workouts.map(w=>w.date)); const today=new Date().toISOString().slice(0,10); let cursor=days.has(today)?today:shiftDateStr(today,-1), s=0; while(days.has(cursor)){ s++; cursor=shiftDateStr(cursor,-1); } return s; }
+function monthFigures(u,ym){
+  const ws=(u.workouts||[]).filter(w=>w.date.slice(0,7)===ym);
+  const xp=ws.reduce((a,w)=>a+(w.xp||0),0);
+  const dmg=ws.length*100 + (u.loot||[]).filter(l=>l.used && l.kind==='boss_damage' && l.usedMonth===ym).reduce((a,l)=>a+(l.value||0),0);
+  return {xp:xp, bossDamage:dmg, workouts:ws.length};
+}
+function scoreRanking(entries){
+  const maxXp=Math.max(1,...entries.map(e=>e.xp)), maxDmg=Math.max(1,...entries.map(e=>e.bossDamage)), maxFreq=Math.max(1,...entries.map(e=>e.workouts));
+  return entries.map(e=>({...e, score:Math.round(((e.xp/maxXp + e.bossDamage/maxDmg + e.workouts/maxFreq)/3)*100)}))
+    .sort((a,b)=>b.score-a.score || b.xp-a.xp || b.workouts-a.workouts)
+    .map((e,i)=>({...e, place:i+1}));
+}
+function monthAgg(u,ym){
+  const ws=(u.workouts||[]).filter(w=>w.date.slice(0,7)===ym);
+  return {missions:ws.length, volume:ws.reduce((a,w)=>a+(w.volumeKg||0),0), reps:ws.reduce((a,w)=>a+(w.repsTotal||0),0)};
+}
+function featProgress(u){
+  const ym=new Date().toISOString().slice(0,7);
+  const cur=monthAgg(u,ym);
+  const days=[...(new Set((u.workouts||[]).map(w=>w.date)))].sort();
+  let best=0, run=0, prev=null;
+  for(const d of days){ run=(prev!==null && shiftDateStr(prev,1)===d)?run+1:1; prev=d; if(run>best) best=run; }
+  const weeks={}; (u.workouts||[]).forEach(w=>{ const k=weekStartOf(w.date); (weeks[k]=weeks[k]||new Set()).add(w.date); });
+  const bossWeeks=Object.values(weeks).filter(s=>s.size>=3).length;
+  const recCount=Object.values(u.records||{}).reduce((a,r)=>a+['weight','reps','volume','duration','distance'].filter(k=>(r[k]||0)>0).length,0);
+  const prog={reps100:cur.reps,reps600:cur.reps,reps2000:cur.reps,vol15000:Math.round(cur.volume),vol60000:Math.round(cur.volume),missoes12:cur.missions,missoes20:cur.missions,boss4:bossWeeks,streak7:best,streak30:best,recordes10:recCount,total50:(u.workouts||[]).length,total150:(u.workouts||[]).length};
+  return D.FEAT_DEFS.map(f=>({id:f.id,name:f.name,target:f.target,unit:f.unit,progress:Math.min(prog[f.id]||0,f.target),earned:(prog[f.id]||0)>=f.target}));
+}
+function medalName(id){
+  if(id.startsWith('feat-')){ const f=D.FEAT_DEFS.find(x=>x.id===id.slice(5)); return f?f.name:id; }
+  if(id.startsWith('boss-')){ const b=D.BOSSES.find(x=>x.id===id.slice(5)); return b?b.name:id; }
+  const a=D.LEGENDARY_ACHIEVEMENTS.find(x=>x.id===id); if(a) return a.name;
+  return id;
+}
+function freeLimitReached(){ return !isPro() && state.user.workouts.some(w=>w.date===new Date().toISOString().slice(0,10)); }
+function limitModal(){
+  showModal(`<h3>👑 Limite diário atingido</h3><p>Plano grátis: 1 missão por dia — a de hoje já foi. Volte amanhã ou libere tudo com o PRO.</p><div class="row"><button class="goldBtn" onclick="closeModal();state.panelView='pro';go('painel')">Quero missões ilimitadas</button><button onclick="closeModal()">Voltar</button></div>`);
+}
+const ICONS={
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
+ sword:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 16 8"/><path d="M14 4l6 6"/><path d="M16 8l-2-2"/><path d="M4 20l-1 1"/><path d="M20 4l-1-1"/></svg>',
+ users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15.5c2.8.3 4.8 1.9 5.5 4.5"/></svg>',
+ grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>',
+ scroll:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+ hero:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3.5"/><path d="M12 11v5"/><path d="M5 21l7-5 7 5"/><path d="M7 21v-4"/></svg>',
+ dumbbell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8v8M4 10v4M17 8v8M20 10v4M7 12h10"/></svg>',
+ trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4"/><path d="M12 14v4M8 21h8M10 18h4"/></svg>',
+ gem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21L8 9l4-6 4 6z"/></svg>',
+ calendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+ chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+ ruler:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3l4 4L7 21z"/><path d="M8 16l1.5 1.5M11 13l1.5 1.5M14 10l1.5 1.5"/></svg>',
+ report:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 12h6M9 16h6"/></svg>',
+ sparkles:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18.5 15l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/></svg>',
+ crown:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 3 5-6 5 6 4-3v9H3z"/><path d="M5 21h14"/></svg>',
+ gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>',
+ backpack:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0v3H6z"/><path d="M4 11h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 11V7"/></svg>',
+ flame:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3-2 5-2 8a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.5 1.5-1.5 2-2.5 2C15 6 14 4 12 3z"/></svg>',
+ coin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v10M15 9.5c-.7-1-1.8-1.5-3-1.5-1.9 0-3 1-3 2.3 0 3 6 1.4 6 4.4 0 1.3-1.2 2.3-3 2.3-1.3 0-2.4-.6-3-1.5"/></svg>',
+ skull:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6V20a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-3c2-1 3.5-3 3.5-6a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.4" fill="currentColor"/><circle cx="15" cy="11" r="1.4" fill="currentColor"/></svg>',
+ timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+};
+function applyTheme(){ const th=state.user?state.user.theme:'dark'; let eff=th; if(th==='system'){ try{ eff=window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'; }catch(e){ eff='dark'; } } document.documentElement.dataset.theme=eff; }
+if(window.matchMedia){ try{ window.matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{ if(state.user && state.user.theme==='system') applyTheme(); }); }catch(e){} }
+function bossPool(){ return state.user && isPro() ? D.BOSSES : D.BOSSES.filter(b=>!b.pro); }
+function currentBoss(){ return D.BOSSES.find(b=>b.id===state.user.bossId)||D.BOSSES[0]; }
+function isPro(){ return state.user && (state.user.proTest || state.user.plan!=='free'); }
+function exById(id){ return D.EXERCISES.find(x=>x.id===id) || D.CUSTOM_EXERCISES.find(x=>x.id===id) && {id:id, name:(D.CUSTOM_EXERCISES.find(x=>x.id===id)||{}).name, muscle:(D.CUSTOM_EXERCISES.find(x=>x.id===id)||{}).muscle, measure:'weight', guide:null, custom:true} || {id:id,name:id,muscle:'',measure:'weight',guide:null}; }
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function avatarSVG(u,size){ const cfg=AV.normalizeAvatar(u.avatar||{}); cfg.classId=u.classId||cfg.classId; return AV.avatarSVG(cfg, u.level||1, size||150); }
+function avatarOf(u){ const cfg=AV.normalizeAvatar(u.avatar||{}); cfg.classId=u.classId||cfg.classId; return cfg; }
 
-// ---------- Armazenamento local (modo local) ----------
+// ---------- Perfis ----------
+function defaultAvatarFor(acc){
+  if(acc.email.startsWith('mah')) return {classId:acc.cls, bodyType:'feminina', skin:'#e8b08a', hairStyle:'coque-trancado', hairColor:'#f2a7c3', eyeColor:'#8a5a2e', browStyle:'natural', eyeStyle:'grande', mouthStyle:'determinada', blushStyle:'nenhuma', outfitColor:'#8a7fb5'};
+  return {classId:acc.cls, bodyType:'masculina', skin:'#e8b08a', hairStyle:'curto', hairColor:'#3b2a20', eyeColor:'#4a2f1d', browStyle:'natural', eyeStyle:'grande', mouthStyle:'suave', blushStyle:'leve', outfitColor:'#4a6a8a'};
+}
+function seedRoutines(){
+  return D.ROUTINES_SEED.map(r=>({name:r.name, exercises:r.exercises.map(e=>({id:e.exerciseId, sets:e.sets||3, reps:e.reps||10, weight:e.weightKg||0}))}));
+}
 function defaultProfile(acc){
   return {email:acc.email,name:acc.name,heroName:acc.heroName,base:acc.base,classId:acc.cls,code:acc.code,
     level:1,totalXp:0,coins:0,streak:0,plan:'pro_lifetime',proTest:true,chapter:1,cycle:1,
-    bossId:'desmotivacao',bossHp:300,lang:'pt-BR',units:'metric',theme:'dark',
-    avatar:{hair:0,hairColor:0,eye:0,eyeColor:0,skin:0,mouth:0,brows:0,baseColor:0},
-    equipped:{},loot:[],medals:[],showcase:[],workouts:[],routines:seedRoutines(),measurements:[],bossDefeats:[],customExercises:[]};
-}
-function seedRoutines(){
-  return [
-    {name:'Push — Dia 1',exercises:['supino-reto','desenvolvimento','triceps-corda','elevacao-lateral']},
-    {name:'Dia 1 — Alicerce',exercises:['agachamento-livre','leg-press','cadeira-extensora','panturrilha-pe']},
-    {name:'Dia 2 — Impulso',exercises:['supino-inclinado','puxada-frente','rosca-direta','prancha']},
-    {name:'Dia 3 — Tração',exercises:['levantamento-terra','remada-curvada','barra-fixa','hip-thrust']},
-  ];
+    bossId:'desmotivacao',bossHp:300,lang:'pt-BR',units:'metric',theme:'dark',restSeconds:90,
+    avatar:defaultAvatarFor(acc),
+    equipped:{},owned:[],loot:[],medals:[],showcase:[],achievements:[],workouts:[],routines:seedRoutines(),measurements:[],bossDefeats:[],customExercises:[{id:'custom-meio-terra',name:'Meio terra',muscle:'Costas'},{id:'custom-ble',name:'Ble',muscle:'Aquecimento'}],records:{},lootClaims:[],pendingXpBoost:0,bossDamageTotal:0};
 }
 function loadDB(){
   try{ const raw=localStorage.getItem(LS_KEY); if(raw) return JSON.parse(raw); }catch(e){}
-  const db={users:{},friendships:{},joint:[]};
+  const db={users:{},friendships:{},joint:[],manualFriends:{}};
   D.TEST_ACCOUNTS.forEach(a=>{ db.users[a.email]=defaultProfile(a); });
   db.friendships['mah@fitrpg.teste']=['ramiro@fitrpg.teste'];
   db.friendships['ramiro@fitrpg.teste']=['mah@fitrpg.teste'];
   localStorage.setItem(LS_KEY,JSON.stringify(db)); return db;
 }
-let db = MODE==='local' ? loadDB() : {users:{},friendships:{},joint:[]};
+let db = MODE==='local' ? loadDB() : {users:{},friendships:{},joint:[],manualFriends:{}};
+if(!db.manualFriends) db.manualFriends={};
 function saveDB(){ if(MODE==='local') localStorage.setItem(LS_KEY,JSON.stringify(db)); }
-const state={user:null,tab:'home',mission:null,restTimer:null,restLeft:0,filter:'Todos',socialTab:'amigos'};
+const state={user:null,tab:'home',mission:null,restTimer:null,restLeft:0,restPaused:false,restDone:false,filter:'Loot',socialTab:'amigos',rankTab:'geral',graphFilter:'overview',overviewMetric:'volume',exRankSort:'volume',openRoutines:true,selectedLoot:null,selectedEquip:null,shopSlot:null,shopFilter:'all',shopColor:null,shopType:null,shopLevel:null,lootFilter:'all',panelView:'menu',panelMonth:null,panelDay:null,reportMonth:null,pvpFilter:'status',proTier:'annual',editingRoutine:null,editingRoutineIdx:-1,aiSel:null,guidePlaying:true,guideRaf:null};
 
 // ---------- Auth ----------
 function quickLogin(who){ const a=D.TEST_ACCOUNTS.find(x=>x.email.startsWith(who)); $('#email').value=a.email; $('#password').value=a.password; login(); }
@@ -53,19 +131,21 @@ async function login(){
   }
   const acc=D.TEST_ACCOUNTS.find(a=>a.email===email);
   if(!acc || acc.password!==pw){ alert('E-mail ou senha inválidos. Use as contas de teste da tela de login.'); return; }
-  // Sessão por ABA (sessionStorage): duas abas = duas contas ao mesmo tempo, sem trocar a conta da outra.
   sessionStorage.setItem(SES_KEY,email);
   state.user=db.users[email]; enterApp();
 }
-function mapSupabaseProfile(p){ return {email:p.email,name:p.hero_name,heroName:p.hero_name,base:p.base,classId:p.class_id,code:p.code,level:p.level,totalXp:p.total_xp,coins:p.coins,streak:p.streak,plan:p.plan,proTest:p.pro_test,chapter:p.chapter,cycle:p.cycle,bossId:p.boss_id,bossHp:p.boss_hp,lang:'pt-BR',units:'metric',theme:'dark',avatar:p.avatar,equipped:p.equipped,loot:[],medals:[],showcase:[],workouts:[],routines:seedRoutines(),measurements:[],bossDefeats:[],customExercises:[],supabaseId:p.id}; }
+function mapSupabaseProfile(p){
+  const base=defaultProfile({email:p.email,name:p.hero_name,heroName:p.hero_name,base:p.base,cls:p.class_id,code:p.code});
+  const av=AV.migrateAvatar(p.avatar||{}, p.class_id);
+  return Object.assign(base,{heroName:p.hero_name,name:p.hero_name,base:p.base,classId:p.class_id,code:p.code,level:p.level,totalXp:p.total_xp,coins:p.coins,streak:p.streak,plan:p.plan,proTest:p.pro_test,chapter:p.chapter,cycle:p.cycle,bossId:p.boss_id,bossHp:p.boss_hp,avatar:av,supabaseId:p.id});
+}
 function logout(){ sessionStorage.removeItem(SES_KEY); state.user=null; location.reload(); }
-function enterApp(){ $('#splash').classList.add('hidden'); $('#main').classList.remove('hidden'); document.documentElement.dataset.theme=state.user.theme||'dark'; renderTabs(); go('home'); }
-function currentBoss(){ return D.BOSSES.find(b=>b.id===state.user.bossId)||D.BOSSES[0]; }
-function isPro(){ return state.user.proTest || state.user.plan!=='free'; }
+function enterApp(){ $('#splash').classList.add('hidden'); $('#main').classList.remove('hidden'); applyTheme(); renderTabs(); go('home'); }
 
-// ---------- Navegação / render ----------
-const TABS=[['home','Início'],['treino','Treino'],['social','Social'],['painel','Painel'],['historico','Histórico'],['avatar','Avatar']];
-function renderTabs(){ $('#tabs').innerHTML=TABS.map(([id,l])=>`<button class="${state.tab===id?'on':''}" onclick="go('${id}')">${l}</button>`).join(''); }
+// ---------- Navegação ----------
+const TABS=[['home','Início','home'],['treino','Treino','sword'],['social','Social','users'],['painel','Painel','grid'],['historico','Histórico','scroll'],['avatar','Avatar','hero']];
+function renderTabs(){ $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="${state.tab===id?'on':''}" onclick="go('${id}')">${ICONS[ic]||''}${id==='treino'&&state.mission?'<span class="dot"></span>':''}${l}</button>`).join(''); updateHeaderBadge(); }
+function goPanel(view){ state.panelView=view; go('painel'); }
 function go(tab){ state.tab=tab; renderTabs(); const v=$('#view');
   if(tab==='home') v.innerHTML=viewHome();
   if(tab==='treino') v.innerHTML=viewTreino();
@@ -75,295 +155,753 @@ function go(tab){ state.tab=tab; renderTabs(); const v=$('#view');
   if(tab==='avatar') v.innerHTML=viewAvatar();
   if(tab==='backpack') v.innerHTML=viewBackpack();
   if(tab==='settings') v.innerHTML=viewSettings();
-  drawAvatars();
 }
-function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function avatarCanvas(id,profile){ return `<canvas class="pixel" id="${id}" width="15" height="19" data-hero="${esc(profile.heroName)}"></canvas>`; }
-function drawAvatars(){ document.querySelectorAll('canvas.pixel').forEach(cv=>{ drawPixelAvatar(cv, state.user); }); }
-// Pixel art: grade 15x19, cores por avatar/equipamento. Estilo da folha original, recriado.
-function drawPixelAvatar(cv,p){
-  const ctx=cv.getContext('2d'); const av=p.avatar||{}; const S=D.SKINS[av.skin% D.SKINS.length];
-  const HC=D.HAIR_COLORS[av.hairColor%50], EC=D.EYE_COLORS[av.eyeColor%50];
-  const BC=['#7a5a3a','#5a7a4a','#4a5a7a','#8a4a4a','#c9a227','#6a4a7a','#3a3a3a','#e8e0d0'][av.baseColor%8];
-  const fem=p.base==='feminina';
-  ctx.clearRect(0,0,15,19);
-  const px=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
-  // cabelo: estilo muda a forma do topo; 50 estilos variam altura/franja/laterais
-  const h=av.hair%50; const longHair=fem||h%3===0; const fringe=h%4;
-  px(5,1,5,2,HC); px(4,2,7,2,HC);
-  if(fringe===1) px(5,3,5,1,HC); if(fringe===2){px(4,3,2,1,HC);px(9,3,2,1,HC);}
-  if(longHair){ px(4,3,1,5,HC); px(10,3,1,5,HC); }
-  if(h%5===0) px(6,0,3,1,HC); // topete/coque
-  // rosto
-  px(5,3,5,5,S); px(6,7,1,1,'#c98a6b'); // nariz
-  px(5,4,1,1,EC); px(9,4,1,1,EC); // olhos
-  px(6,6,3,1, av.mouth%2? '#8a3a3a':'#a05050');
-  // corpo / roupa base + equipamento visível
-  const torsoEq=p.equipped&&p.equipped.torso ? '#c9a227' : BC;
-  px(4,8,7,6,torsoEq); px(3,9,2,4,torsoEq); px(10,9,2,4,torsoEq);
-  if(p.equipped&&p.equipped.weapon) px(12,6,1,6,'#d8d8d8');
-  if(p.equipped&&p.equipped.head){ px(4,1,7,2,'#8a8f98'); /* elmo/capuz por cima, cabelo continua nas laterais */ px(4,3,1,2,HC); px(10,3,1,2,HC); }
-  if(p.equipped&&p.equipped.cape) px(3,8,1,6,'#a03030');
-  px(5,14,5,5,'#3a2f28'); // pernas
-}
-function bossArt(b,size){ return `<div class="bossArt" style="background:linear-gradient(135deg,${b.color}33,${b.color}11);border:1px solid ${b.color}">${{smoke:'🌫️',brute:'🗿',sloth:'🦥',sofa:'🛋️',ghost:'👻'}[b.shape]||'👾'}</div>`; }
+function showModal(html){ $('#modalRoot').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`; }
+function closeModal(){ clearInterval(state.restTimer); if(state.guideRaf) cancelAnimationFrame(state.guideRaf); $('#modalRoot').innerHTML=''; }
 
+// ---------- Boss ----------
+function bossImg(b,cls){ return `<img src="assets/boss-${b.img||b.id}.webp" alt="${esc(b.name)}" class="${cls||''}" loading="lazy">`; }
+function bossArt(b){ return `<div class="bossArt" onclick="bossModal('${b.id}')" style="cursor:pointer">${bossImg(b)}<p class="muted small" style="padding:4px 8px">Toque para ver a história</p></div>`; }
+function bossModal(id){ const b=D.BOSSES.find(x=>x.id===id); if(!b) return;
+  const loot=D.LOOT.find(l=>l.id===b.lootId);
+  showModal(`<h3>${esc(b.name)}</h3><div class="bossArt tall">${bossImg(b)}</div>
+  <p class="muted"><i>${esc(b.epithet||'')}</i></p>
+  <p>${esc(b.story)}</p>
+  <p class="muted"><i>“${esc(b.taunt)}”</i></p>
+  <div class="grid2"><div class="card"><b>Fraqueza</b><br>${esc(b.weakness)}<br><span class="small muted">+40 de dano com 3+ séries · ${bossDamage(b)} de dano por missão</span></div>
+  <div class="card"><b>Loot</b><br>${esc(b.loot)}<br><span class="small muted">${esc(b.lootBonus||'')}</span></div></div>
+  <p class="small muted">HP ${b.hp} · ${b.pro?'Boss extra PRO':'Capítulo do ciclo'}</p>
+  <button class="primary" onclick="closeModal()">Fechar</button>`);
+}
+function chapterLoot(u,slot,weekKey){
+  const b=currentBoss();
+  const it=chapterLootItems(u.chapter,b.lootId).find(x=>x.slot===slot).item;
+  const item={lootId:it.id,name:it.name,bonus:it.bonus,kind:it.kind,value:it.value,value2:it.value2,used:false,chapter:u.chapter,slot:slot};
+  u.loot.push(item); u.lootClaims.push(weekKey+'-'+slot); return item;
+}
+function defeatBoss(u,b){
+  u.bossDefeats.push({bossId:b.id,chapter:u.chapter,cycle:u.cycle,date:new Date().toISOString().slice(0,10)});
+  const drop=D.LOOT.find(l=>l.id===b.lootId);
+  if(drop) u.loot.push({lootId:drop.id,name:drop.name,bonus:drop.bonus,kind:drop.kind,value:drop.value,value2:drop.value2,used:false,chapter:u.chapter,slot:'boss'});
+  u.medals.push({id:'boss-'+b.id,month:new Date().toISOString().slice(0,7),showcase:false});
+  const pool=bossPool();
+  const idx=pool.findIndex(x=>x.id===b.id);
+  if(idx>=pool.length-1){ u.chapter=1; u.cycle++; } else u.chapter++;
+  const nb=pool[(u.chapter-1)%pool.length]; u.bossId=nb.id; u.bossHp=nb.hp;
+  checkAchievements(u);
+}
+function checkAchievements(u){
+  const add=(id)=>{ if(!u.achievements.includes(id)){ u.achievements.push(id); u.medals.push({id:id,month:new Date().toISOString().slice(0,7),showcase:false}); } };
+  if(u.bossDefeats.length>=12) add('bosses-12');
+  if(u.bossDefeats.length>=26) add('bosses-26');
+  if(u.workouts.length>=300) add('missoes-300');
+  if(u.streak>=30) add('streak-30');
+  if(u.streak>=60) add('streak-60');
+  const ym=new Date().toISOString().slice(0,7);
+  const cur=monthAgg(u,ym);
+  if(cur.reps>=2000) add('reps-mes-2000');
+  if(cur.missions>=20) add('missoes-mes-20');
+  if(cur.volume>=60000) add('volume-mes-60000');
+  if(u.totalXp>=60000) add('xp-60000');
+  const vol=u.workouts.reduce((a,w)=>a+(w.volumeKg||0),0);
+  if(vol>=500000) add('volume-500k');
+  const recCount=Object.values(u.records||{}).reduce((a,r)=>a+['weight','reps','volume','duration','distance'].filter(k=>(r[k]||0)>0).length,0);
+  if(recCount>=40) add('recordes-40');
+  if(new Set(u.workouts.map(w=>w.date)).size>=250) add('dias-250');
+  const weeks={}; u.workouts.forEach(w=>{ const k=weekStartOf(w.date); (weeks[k]=weeks[k]||new Set()).add(w.date); });
+  const goodWeeks=Object.values(weeks).filter(s=>s.size>=3).length;
+  if(goodWeeks>=52) add('ano-constante');
+  // Medalhas de grandes feitos entram na vitrine quando conquistadas.
+  featProgress(u).forEach(f=>{ if(f.earned && !u.medals.some(m=>m.id==='feat-'+f.id)) u.medals.push({id:'feat-'+f.id,month:ym,showcase:false}); });
+}
 // ---------- Home ----------
+function weekDays(){ const today=new Date(); const dow=(today.getDay()+6)%7; const mon=new Date(today); mon.setDate(today.getDate()-dow); return Array.from({length:7},(_,i)=>{ const d=new Date(mon); d.setDate(mon.getDate()+i); return d; }); }
 function viewHome(){
   const u=state.user, b=currentBoss();
-  const nextXp=xpForLevel(u.level);
+  const lv=levelFromXp(u.totalXp);
+  const days=weekDays();
+  const today=new Date().toISOString().slice(0,10);
+  const wk=weekStartOf(today);
+  const weekWorkouts=u.workouts.filter(w=>w.date>=wk);
+  const weekDaysSet=new Set(weekWorkouts.map(w=>w.date));
+  const doneDays=new Set(u.workouts.map(w=>w.date));
+  const hitsDone=Math.min(3,Math.round((b.hp-u.bossHp)/bossDamage(b)));
+  const lootSlots=chapterLootItems(u.chapter,b.lootId);
+  const volTotal=u.workouts.reduce((a,w)=>a+(w.volumeKg||0),0);
+  const recCount=Object.values(u.records||{}).reduce((a,r)=>a+['weight','reps','volume','duration','distance'].filter(k=>(r[k]||0)>0).length,0);
+  const quests=[
+    {name:'Primeiro golpe da semana',desc:'Conclua 1 missão',cur:Math.min(weekWorkouts.length,1),tot:1,unit:'',done:weekWorkouts.length>=1},
+    {name:'Ritmo de batalha',desc:'Treine em 3 dias na semana',cur:Math.min(weekDaysSet.size,3),tot:3,unit:' dias',done:weekDaysSet.size>=3},
+    {name:'Não quebre a corrente',desc:'Alcance uma sequência de 2 dias seguidos',cur:Math.min(u.streak,2),tot:2,unit:' dias',done:u.streak>=2},
+    {name:'Golpe final',desc:'Derrote o boss deste capítulo',cur:hitsDone,tot:3,unit:'',done:u.bossHp===0},
+  ];
   return `
-  <div class="card row between"><div><b>${esc(u.heroName)}</b> · ${heroWord()} · Nível ${u.level}<br><span class="muted">${u.classId} · Capítulo ${u.chapter} · Ciclo ${u.cycle}</span></div>
-  <div style="text-align:right">⭐ ${u.totalXp} XP<br>🪙 ${u.coins} · 🔥 ${u.streak} dias</div></div>
-  <div class="card"><div class="row between"><b>XP — nível ${u.level}</b><span>${u.totalXp} / ${nextXp}</span></div><div class="bar"><i style="width:${Math.min(100,u.totalXp/nextXp*100)}%"></i></div>
-  <button class="primary" style="margin-top:10px;width:100%" onclick="go('treino')">▶ Começar missão</button></div>
-  <div class="card"><div class="row between"><b>Boss do capítulo ${u.chapter}</b><span>${b.name}</span></div>
-  <div onclick="bossModal('${b.id}')" style="cursor:pointer">${bossArt(b)}<p class="muted small">Toque para ver a história</p></div>
-  <div class="row between"><span>HP ${u.bossHp} / ${b.hp}</span><span>${Math.round(u.bossHp/b.hp*100)}%</span></div>
-  <div class="bar hp"><i style="width:${u.bossHp/b.hp*100}%"></i></div>
-  <p class="small muted">Dano por missão: ${bossDamage(b)}${' '}· fraqueza: ${b.weakness} (+40 com 3+ séries) · cai em 3 missões</p></div>
-  <div class="card"><b>Missões da semana</b><div class="row">${[1,2,3].map(d=>`<span class="chip">Dia ${d} ${u.workouts.filter(w=>w.day===d).length?'✅':''}</span>`).join('')}</div></div>
-  <div class="card"><b>Últimas batalhas</b>${u.workouts.slice(-3).reverse().map(w=>`<div class="exRow"><span>${esc(w.routineName||'Treino')}</span><span>+${w.xp} XP · ${fmtKg(w.volumeKg||0)}</span></div>`).join('')||'<p class="muted">Nenhuma missão ainda.</p>'}</div>`;
+  <div class="card"><div class="row"><div class="avatarWrap">${avatarSVG(u,120)}</div>
+  <div><span class="small muted">${esc((D.CLASSES.find(c=>c.id===u.classId)||{}).name||u.classId)} · Capítulo ${u.chapter} · Ciclo ${u.cycle}</span><br>
+  <b style="font-family:Oswald;font-size:22px;text-transform:uppercase">${esc(u.heroName)}</b><br>
+  <span class="sage"><b>Nível ${lv.level}</b></span> · <span>${lv.into} / ${lv.need} XP</span></div></div>
+  <div class="bar" style="margin-top:8px"><i style="width:${lv.need?Math.min(100,lv.into/lv.need*100):100}%"></i></div>
+  <p class="small muted">${u.totalXp} XP no total · faltam ${lv.need-lv.into} XP para o nível ${lv.level+1}</p>
+  <div class="row"><span class="pill">🪙 ${u.coins} moedas</span><span class="pill sage">🔥 Ofensiva: ${u.streak} dia(s)</span><button onclick="go('avatar')">Personalizar</button></div>
+  <div class="statGrid">
+    <button onclick="go('historico')">${ICONS.sword}<b>${u.workouts.length}</b>Missões feitas</button>
+    <button onclick="state.panelView='stats';state.graphFilter='muscle';go('painel')">${ICONS.dumbbell}<b>${fmtKg(volTotal)}</b>Volume total</button>
+    <button onclick="state.panelView='stats';state.graphFilter='exercises';go('painel')">${ICONS.trophy}<b>${recCount}</b>Recordes</button>
+    <button onclick="go('backpack')">${ICONS.gem}<b>${u.loot.filter(l=>!l.used).length}</b>Itens de loot</button>
+  </div>
+  <button class="primary" style="margin-top:10px;width:100%" onclick="missionPopup()">${state.mission?'▶ Continuar missão':'▶ Iniciar missão de hoje'}</button></div>
+  <div class="bossLoot">
+    <div class="card"><div class="row between"><b>Capítulo ${u.chapter} · Boss da semana</b></div>
+    ${bossArt(b)}
+    <p style="font-family:Oswald;font-size:20px;text-transform:uppercase;margin:6px 0 0">${esc(b.name)}</p>
+    <p class="muted small"><i>${esc(b.epithet||'')}</i></p>
+    <div class="row between"><span>HP ${u.bossHp} / ${b.hp}</span><span>${Math.round(u.bossHp/b.hp*100)}%</span></div>
+    <div class="bar hp"><i style="width:${u.bossHp/b.hp*100}%"></i></div>
+    <p class="small">${[0,1,2].map(i=>`<span class="hitSq ${i<hitsDone?'done':''}"></span>`).join('')} ${u.bossHp===0?'Boss derrotado! O próximo capítulo começa na semana que vem.':hitsDone+' de 3 golpes dados'}</p>
+    <p class="small muted">Cada missão tira ${bossDamage(b)} de HP. Faltam ${Math.ceil(u.bossHp/bossDamage(b))} para derrubar este boss. Fraqueza: ${esc(b.weakness)} (+40 com 3+ séries).</p></div>
+    <div class="card"><b>Loot do capítulo ${u.chapter}</b>
+    ${lootSlots.map(s=>{ const claimed=s.slot==='boss'?false:u.lootClaims.includes(wk+'-'+s.slot); const req=s.slot==='first'?'Faça 1 missão na semana':s.slot==='days'?'Treine em 3 dias na semana':'Vença o boss: 3 missões';
+      return `<div class="lootName" onclick="toggleLootDetail('cl-${s.slot}')"><span>${esc(s.item.name)}<br><span class="small muted">${esc(s.item.rarity)}</span></span><span>${claimed?'✓':'›'}</span></div>
+      <div id="loot-cl-${s.slot}" class="small muted hidden">Bônus: ${esc(s.item.bonus)}<br><span class="pill ${claimed?'sage':''}">${claimed?'Na mochila':'Bloqueado'}</span> <span class="small">${esc(req)}</span></div>`; }).join('')}
+    <p class="small muted">3 itens por capítulo — pegue na mochila.</p></div>
+  </div>
+  <div class="card"><div class="row between"><b>Semana do capítulo ${u.chapter}</b><span class="small muted">${weekDaysSet.size} dia(s) treinado(s)</span></div>
+  <div class="weekCircles">${days.map((d,i)=>{ const ds=d.toISOString().slice(0,10); const isToday=ds===today; const ini=['S','T','Q','Q','S','S','D'][i]; const lbl=isToday?'Hoje':['seg','ter','qua','qui','sex','sáb','dom'][i];
+    return `<div class="weekDay"><button class="circle ${doneDays.has(ds)?'done':''} ${isToday?'today':''}" onclick="state.panelView='calendar';state.panelDay='${ds}';go('painel')">${doneDays.has(ds)?'✓':ini}</button><span class="lbl">${lbl}</span></div>`; }).join('')}</div>
+  <p class="small muted">Toque num dia para abrir o calendário.</p></div>
+  <div class="card"><b>Missões da semana</b><div class="carousel">${quests.map(q=>`<div class="missionCard"><b>${esc(q.name)}</b><br><span class="small muted">${esc(q.desc)}</span><br><span class="small">${q.cur}/${q.tot}${q.unit}</span><div class="bar"><i style="width:${Math.round(q.cur/q.tot*100)}%"></i></div>${q.done?'<span class="pill sage">Feita</span>':''}</div>`).join('')}</div><p class="small muted">Deslize para o lado para ver todas.</p></div>
+  <details class="collapse"><summary>Últimas batalhas</summary>${u.workouts.slice(-3).reverse().map(w=>`<div class="exRow"><span>${esc(w.routineName||'Treino')}</span><span>+${w.xp} XP · ${fmtKg(w.volumeKg||0)}</span></div>`).join('')||'<p class="muted">Nenhuma missão ainda.</p>'}</details>
+  ${u.showcase&&u.showcase.length?`<div class="card"><b>Vitrine de medalhas</b><div class="medalRow">${u.showcase.map(id=>`<span class="medalChip">🏅 ${esc(medalName(id))}</span>`).join('')}</div></div>`:''}
+  ${!isPro()?`<div class="adBox"><p class="small muted">Publicidade</p><p><b>FitRPG PRO:</b> missões ilimitadas, personal trainer de IA e zero anúncios.</p><button onclick="state.panelView='pro';go('painel')">Conhecer o PRO</button></div>`:''}`;
 }
+function toggleLootDetail(id){ const el=document.getElementById('loot-'+id); if(el) el.classList.toggle('hidden'); }
+function missionPopup(){
+  if(freeLimitReached()){ limitModal(); return; }
+  const u=state.user;
+  showModal(`<h3>Como você quer começar?</h3><p class="muted">Use uma build salva para começar já montada, ou monte um treino novo do zero.</p>
+  <p class="small"><b>Começar de uma build de batalha</b></p>
+  ${u.routines.length?u.routines.map((r,i)=>`<div class="exRow" onclick="closeModal();startMission(${i})" style="cursor:pointer"><span><b>${esc(r.name)}</b><br><span class="muted small">${r.exercises.length} exercícios · ${r.exercises.reduce((a,e)=>a+(e.sets||3),0)} séries no total</span></span><span class="gold">›</span></div>`).join(''):'<p class="muted small">Sem builds salvas ainda. Comece um treino novo ou crie uma build na aba Treino.</p>'}
+  <p class="small"><b>Ou comece do zero</b></p>
+  <div class="exRow" onclick="closeModal();newCustomMission()" style="cursor:pointer"><span><b>Novo treino personalizado</b><br><span class="muted small">Você monta os exercícios agora. Ao concluir, ele fica salvo no histórico — mas não vira build.</span></span><span class="gold">›</span></div>
+  <button onclick="closeModal()">Cancelar</button>`);
+}
+function startMissionByName(name){ const i=state.user.routines.findIndex(r=>r.name===name); if(i>=0) startMission(i); else go('treino'); }
 // ---------- Treino / missão ----------
 function viewTreino(){
   const u=state.user;
-  return `<div class="card"><h3>Builds de batalha</h3>
-  ${u.routines.map((r,i)=>`<div class="exRow"><span><b>${esc(r.name)}</b><br><span class="muted small">${r.exercises.length} exercícios</span></span><button onclick="startMission(${i})">Começar</button></div>`).join('')}
-  <p class="small muted">Limite grátis: 4 rotinas. PRO (teste liberado aqui): ilimitado.</p>
-  <button onclick="newRoutine()">+ Criar novo treino</button> <button onclick="aiTrainer()">🤖 Treinador IA (teste)</button></div>
-  <div class="card"><h3>Buscar exercício</h3><input placeholder="Buscar por nome…" oninput="searchEx(this.value)"><div id="exList">${exerciseList('')}</div></div>
+  const arrow=state.openRoutines?'⌄':'›';
+  return `<div class="card"><div class="row between" onclick="state.openRoutines=!state.openRoutines;go('treino')" style="cursor:pointer"><h3>Builds de batalha</h3><span class="gold" style="font-size:20px">${arrow}</span></div>
+  <p class="small muted">Toque no nome para começar a missão. A flecha expande os exercícios.</p>
+  ${state.openRoutines?u.routines.map((r,i)=>`<div class="exRow"><span onclick="confirmStart(${i})" style="cursor:pointer"><b>${esc(r.name)}</b><br><span class="muted small">${r.exercises.map(e=>esc((exById(e.id)||{}).name||e.id)).join(' · ')}</span><br><span class="muted small">${r.exercises.reduce((a,e)=>a+(e.sets||3),0)} séries no total</span></span><span><button onclick="confirmStart(${i})">Começar</button> <button onclick="editRoutine(${i})">Editar</button></span></div>`).join(''):'<p class="muted">Nenhuma rotina ainda. Crie sua primeira build — por exemplo, “Treino A” com os exercícios que você já faz.</p>'}
+  ${!isPro()&&u.routines.length>=4?'<p class="small gold">Plano grátis: até 4 builds salvas. O PRO libera builds ilimitadas.</p><button onclick="state.panelView=\'pro\';go(\'painel\')">Ver planos PRO</button>':''}
+  <div class="row"><button onclick="newRoutine()">+ Nova build</button><button onclick="aiTrainer()">🤖 Treinador IA (teste)</button></div></div>
+  <div class="card"><button class="primary" style="width:100%" onclick="newCustomMission()">+ Criar novo treino</button><p class="small muted">Ao concluir, este treino fica salvo no histórico — mas não entra nas builds de batalha.</p></div>
+  <div class="card"><h3>Buscar exercício</h3><input placeholder="Buscar por nome…" oninput="searchEx(this.value)"><div id="exList">${exerciseList('')}</div>
+  <p class="small muted"><button onclick="createCustomExercise()">+ Criar exercício por nome</button> — exercícios criados por você não têm guia de execução.</p></div>
   <div id="missionBox">${state.mission?missionView():''}</div>`;
 }
 function exerciseList(q){
   const list=D.EXERCISES.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())).slice(0,20);
-  return list.map(e=>`<div class="exRow"><span onclick="guideModal('${e.id}')" style="cursor:pointer"><b>${esc(e.name)}</b><br><span class="muted small">${e.muscle} · ${e.type}</span></span><button onclick="addToMission('${e.id}')">+ Adicionar</button></div>`).join('')||'<p class="muted">Nenhum exercício encontrado.</p>';
+  return list.map(e=>`<div class="exRow"><span onclick="guideModal('${e.id}')" style="cursor:pointer"><b>${esc(e.name)}</b><br><span class="muted small">${e.muscle} · ${e.level||''} · ${e.equip||'Peso do corpo'}</span></span><button onclick="addToMission('${e.id}')">+ Adicionar</button></div>`).join('')||'<p class="muted">Nenhum exercício encontrado.</p>';
 }
 function searchEx(q){ const el=$('#exList'); if(el) el.innerHTML=exerciseList(q); }
-function startMission(i){ const r=state.user.routines[i]; state.mission={routineName:r.name,exercises:r.exercises.map(id=>({id,sets:[]})),day:new Date().getDay()||1}; go('treino'); }
+function confirmStart(i){ const r=state.user.routines[i];
+  const plan=r.exercises.map(e=>{ const ex=exById(e.id); const m=ex.measure||'weight';
+    const s=m==='distance'?'1×'+(e.sets||1)+' · 20 min · 3 km':m==='duration'?(e.sets||3)+'×60s':m==='reps'?(e.sets||3)+'×'+(e.reps||12):(e.sets||3)+'×'+(e.reps||10)+' · '+(e.weight||0)+' kg';
+    return esc(ex.name)+' — '+s; }).join('<br>');
+  showModal(`<h3>Começar “${esc(r.name)}” agora?</h3><p class="muted">A missão abre já montada, com os exercícios salvos nesta build.</p><p class="small">${plan}</p>
+  <div class="row"><button class="primary" onclick="closeModal();startMission(${i})">Sim, começar</button><button onclick="closeModal()">Não</button></div>`);
+}
+function startMission(i){
+  if(freeLimitReached()){ limitModal(); return; }
+  const r=state.user.routines[i]; state.mission={routineName:r.name,exercises:r.exercises.map(e=>({id:e.id,sets:[],defSets:e.sets||3,defReps:e.reps||10,defWeight:e.weight||0})),day:(new Date().getDay()+6)%7+1}; go('treino');
+}
+function newCustomMission(){
+  if(freeLimitReached()){ limitModal(); return; }
+  state.mission={routineName:'Missão de '+['segunda','terça','quarta','quinta','sexta','sábado','domingo'][(new Date().getDay()+6)%7],exercises:[],day:(new Date().getDay()+6)%7+1,custom:true}; go('treino');
+}
 function newRoutine(){
   if(!isPro() && state.user.routines.length>=4){ alert('Limite grátis: 4 rotinas. Ative o PRO de teste em Painel > PRO.'); return; }
-  const name=prompt('Nome da nova build:','Nova build'); if(!name) return;
-  state.user.routines.push({name,exercises:['supino-reto','agachamento-livre']}); saveDB(); go('treino');
+  state.editingRoutine={name:'',exercises:[]}; state.editingRoutineIdx=-1;
+  routineEditorModal(-1);
 }
-function addToMission(id){ if(!state.mission){ state.mission={routineName:'Novo treino personalizado',exercises:[],day:1}; } state.mission.exercises.push({id,sets:[]}); go('treino'); }
+function createCustomExercise(){
+  const name=prompt('Nome do exercício:',''); if(!name) return;
+  const muscle=prompt('Grupo muscular (ex.: Costas, Peito, Pernas):','Costas')||'Costas';
+  const id='custom-'+Date.now();
+  const ex={id:id,name:name,muscle:muscle};
+  state.user.customExercises.push(ex); D.CUSTOM_EXERCISES.push(ex); saveDB(); alert('Exercício criado: '+name+' — sem guia de execução, como no protótipo.'); go('treino');
+}
+function addToMission(id){ if(!state.mission){ state.mission={routineName:'Novo treino personalizado',exercises:[],day:1,custom:true}; } state.mission.exercises.push({id:id,sets:[],defSets:3,defReps:10,defWeight:20}); go('treino'); }
 function missionView(){
   const m=state.mission;
-  return `<div class="card"><h3>Missão: ${esc(m.routineName)}</h3>
-  ${m.exercises.map((ex,ei)=>{ const e=D.EXERCISES.find(x=>x.id===ex.id)||{name:ex.id,muscle:'',type:'forca'};
-    const isCardio=e.type==='cardio', isTime=e.type==='tempo';
-    return `<div class="exRow"><span><b onclick="guideModal('${e.id}')" style="cursor:pointer">${esc(e.name)}</b><br><span class="muted small">${ex.sets.length} séries</span></span>
-    <span>${isCardio?`<button onclick="addSet(${ei},'cardio')">+ Cardio (min/km)</button>`:isTime?`<button onclick="addSet(${ei},'tempo')">+ Tempo</button>`:`<button onclick="addSet(${ei},'forca')">+ Série</button>`}</span></div>`; }).join('')}
-  <div class="row"><button onclick="openRest()">⏱ Descanso · padrão 1:30</button><button class="primary" onclick="finishMission()">Concluir missão</button></div></div>`;
+  return `<div class="card"><h3>Missão em andamento</h3><p class="muted small">${esc(m.routineName)} · cada série feita vale XP</p>
+  ${m.exercises.map((ex,ei)=>{ const e=exById(ex.id);
+    const label=e.measure==='distance'?'Cardio (min/km)':e.measure==='duration'?'Tempo (s)':e.measure==='reps'?'Reps':'Série (reps/kg)';
+    const done=ex.sets.length;
+    return `<div class="exRow"><span><b onclick="guideModal('${e.id}')" style="cursor:pointer">${esc(e.name)}</b><br><span class="muted small">${ex.sets.map(s=>setLabel(s)).join(' · ')||'nenhuma série ainda'}</span></span>
+    <span><button onclick="addSet(${ei})">+ ${label}</button>${done?`<button onclick="removeSet(${ei})">−</button>`:''}</span></div>`; }).join('')||'<p class="muted">Adicione exercícios pela busca acima.</p>'}
+  <p class="small muted">Você pode adicionar exercícios durante o treino também.</p>
+  <div class="row"><button onclick="openRest()">⏱ Descanso · ${fmtRest(state.user.restSeconds||90)}</button><button class="primary" onclick="finishMission()">Concluir missão</button><button onclick="discardMission()">Descartar treino</button></div></div>`;
 }
-function addSet(ei,kind){
-  const ex=state.mission.exercises[ei]; const e=D.EXERCISES.find(x=>x.id===ex.id);
-  if(kind==='cardio'){ const min=parseInt(prompt('Duração (min):','20')||'20',10); const km=parseFloat(prompt('Distância (km):','2')||'2'); ex.sets.push({kind,min,km,reps:0,weight:0}); }
-  else if(kind==='tempo'){ const s=parseInt(prompt('Tempo (segundos):','60')||'60',10); ex.sets.push({kind:'tempo',seconds:s,reps:0,weight:0}); }
-  else { const reps=parseInt(prompt('Reps:','10')||'10',10); const w=parseFloat(prompt('Carga (kg):','20')||'20'); ex.sets.push({kind:'forca',reps,weight:w}); }
+function setLabel(s){ if(s.kind==='distance') return (s.min||0)+' min · '+(s.km||0)+' km'; if(s.kind==='duration') return (s.seconds||0)+'s'; if(s.kind==='reps') return (s.reps||0)+' reps'; return (s.reps||0)+'×'+(s.weight||0)+' kg'; }
+function addSet(ei){
+  const ex=state.mission.exercises[ei]; const e=exById(ex.id);
+  const last=ex.sets[ex.sets.length-1];
+  if(e.measure==='distance'){ const min=parseInt(prompt('Duração (min):',String(last?last.min:20))||'20',10); const km=parseFloat(prompt('Distância (km):',String(last?last.km:2))||'2'); ex.sets.push({kind:'distance',min:min,km:km,reps:0,weight:0}); }
+  else if(e.measure==='duration'){ const s=parseInt(prompt('Tempo (segundos):',String(last?last.seconds:60))||'60',10); ex.sets.push({kind:'duration',seconds:s,reps:0,weight:0}); }
+  else if(e.measure==='reps'){ const r=parseInt(prompt('Reps:',String(last?last.reps:12))||'12',10); ex.sets.push({kind:'reps',reps:r,weight:0}); }
+  else { const reps=parseInt(prompt('Reps:',String(last?last.reps:(ex.defReps||10)))||'10',10); const w=parseFloat(prompt('Carga (kg):',String(last?last.weight:(ex.defWeight||20)))||'20'); ex.sets.push({kind:'weight',reps:reps,weight:w}); }
   openRest(); go('treino');
 }
+function fmtRest(s){ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function openRest(){
-  state.restLeft=90; // configurável em Configurações; padrão 1:30
-  showModal(`<h3>⏱ Descanso</h3><div style="font-size:44px;text-align:center" id="restClock">1:30</div>
-  <div class="row"><button onclick="restAdd()">+30s</button><button onclick="restPause()">Pausar</button><button class="primary" onclick="closeModal()">Pular descanso</button></div>
-  <p class="small muted">Ao zerar, vibra e notifica (permita notificações). Em tela bloqueada, a notificação depende do navegador.</p>`);
-  clearInterval(state.restTimer);
-  state.restTimer=setInterval(()=>{ state.restLeft--; const el=$('#restClock'); if(el) el.textContent=Math.floor(state.restLeft/60)+':'+String(state.restLeft%60).padStart(2,'0'); if(state.restLeft<=0){ clearInterval(state.restTimer); if(navigator.vibrate) navigator.vibrate(200); closeModal(); alert('Descanso encerrado!'); } },1000);
+  state.restLeft=state.user.restSeconds||90; state.restPaused=false; state.restDone=false;
+  const presets=[30,60,90,120,180,300];
+  showModal(`<h3>⏱ Descanso</h3>
+  <div class="restRing" id="restRing"><span id="restClock">${fmtRest(state.restLeft)}</span></div>
+  <p class="small muted" style="text-align:center" id="restHint">Começa sozinho ao concluir uma série — ou inicie agora:</p>
+  <div class="row" style="justify-content:center" id="restPresets">${presets.map(p=>`<button onclick="startRest(${p})">${p===60?'1 min':p===90?'1:30':p===180?'3 min':p===300?'5 min':p+'s'}</button>`).join('')}</div>
+  <div class="row" style="justify-content:center"><button onclick="restAdd()">+30s</button><button onclick="restPauseToggle()" id="restPauseBtn">Pausar</button><button class="primary" onclick="closeModal()">Pular</button></div>
+  <details class="collapse"><summary>Tempo padrão de descanso</summary><p class="small muted">É o tempo que o cronômetro usa ao concluir cada série.</p>
+  <div class="row"><input id="restCustom" type="number" min="10" max="3600" value="${state.user.restSeconds||90}" placeholder="Ex.: 75" style="width:120px"><button onclick="saveRestDefault()">Salvar</button></div>
+  <p class="small muted">Tempo específico (segundos), de 10 a 3600.</p></details>
+  <p class="small muted">Ao zerar, vibra e avisa — mesmo com a tela bloqueada.</p>`);
+  startRestTimer();
 }
-function restAdd(){ state.restLeft+=30; } function restPause(){ clearInterval(state.restTimer); }
+function restAdd(){ state.restLeft+=30; const el=$('#restClock'); if(el) el.textContent=fmtRest(state.restLeft); }
+function restPauseToggle(){ state.restPaused=!state.restPaused; const b=$('#restPauseBtn'); if(b) b.textContent=state.restPaused?'Continuar':'Pausar'; }
 function finishMission(){
   const m=state.mission, u=state.user, b=currentBoss();
-  let xp=50, vol=0, cardioMin=0, cardioKm=0, repsTotal=0, setsByMuscle={};
-  m.exercises.forEach(ex=>{ const e=D.EXERCISES.find(x=>x.id===ex.id); ex.sets.forEach(s=>{
-    repsTotal+=s.reps||0; xp+=10+(s.reps||0); vol+=(s.reps||0)*(s.weight||0); cardioMin+=s.min||0; cardioKm+=s.km||0;
-    if(e) setsByMuscle[e.muscle]=(setsByMuscle[e.muscle]||0)+1; }); });
-  let dmg=bossDamage(b); if((setsByMuscle[b.weakness]||0)>=3) dmg+=40;
-  const pr = repsTotal>0; if(pr) xp+=25;
-  u.totalXp+=xp; u.coins+=25; u.streak+=1;
-  while(u.level<20 && u.totalXp>=xpForLevel(u.level)) u.level++;
-  u.bossHp=Math.max(0,u.bossHp-dmg);
-  const defeated=u.bossHp===0;
-  u.workouts.push({routineName:m.routineName,date:new Date().toISOString().slice(0,10),xp,volumeKg:vol,cardioMin,cardioKm,day:m.day||1});
-  if(defeated){
-    u.bossDefeats.push({bossId:b.id,chapter:u.chapter,cycle:u.cycle,date:new Date().toISOString().slice(0,10)});
-    u.loot.push({lootId:'boss-'+b.id,name:b.loot,used:false});
-    u.medals.push({id:'boss-'+b.id,month:new Date().toISOString().slice(0,7),showcase:false});
-    // próximo capítulo / ciclo
-    const normal=D.BOSSES.filter(x=>!x.pro);
-    const idx=normal.findIndex(x=>x.id===b.id);
-    if(idx>=normal.length-1){ u.chapter=1; u.cycle++; } else u.chapter++;
-    const nb=normal[(u.chapter-1)%normal.length]; u.bossId=nb.id; u.bossHp=nb.hp;
+  const today=new Date().toISOString().slice(0,10);
+  const wk=weekStartOf(today);
+  // Fórmula do servidor (actions.ts): +50 base; por série feita:
+  // distância: +10 + min + 5×km · duração: +10 + ceil(seg/30)×2 · força/reps: +10 + reps.
+  // Cada recorde novo (peso/reps/volume/duração/distância) por exercício: +25.
+  // Impulso de loot: +pct% uma vez, teto 100%. Moedas: 20 + 2×séries + 10×recordes.
+  let xp=50, vol=0, cardioMin=0, cardioKm=0, repsTotal=0, setsByMuscle={}, prCount=0, doneSets=0;
+  const newRecords=[];
+  const bestNow={};
+  const track=(exId,s)=>{ const cur=bestNow[exId]||(bestNow[exId]={weight:0,reps:0,volume:0,duration:0,distance:0});
+    cur.weight=Math.max(cur.weight,s.weight||0); cur.reps=Math.max(cur.reps,s.reps||0);
+    cur.volume=Math.max(cur.volume,(s.reps||0)*(s.weight||0)); cur.duration=Math.max(cur.duration,s.seconds||0); cur.distance=Math.max(cur.distance,s.km||0); };
+  m.exercises.forEach(ex=>{ const e=exById(ex.id); ex.sets.forEach(s=>{
+    doneSets++;
+    if((s.km||0)>0){ xp+=10+Math.round(s.min||0)+Math.round((s.km||0)*5); cardioMin+=(s.min||0); cardioKm+=(s.km||0); }
+    else if((s.seconds||0)>0 && !s.reps && !s.weight){ xp+=10+Math.ceil((s.seconds||0)/30)*2; }
+    else { xp+=10+(s.reps||0); vol+=(s.reps||0)*(s.weight||0); }
+    repsTotal+=s.reps||0;
+    if(e) setsByMuscle[e.muscle]=(setsByMuscle[e.muscle]||0)+1;
+    track(ex.id,s);
+  }); });
+  for(const [exId,cur] of Object.entries(bestNow)){
+    const prev=u.records[exId]||{weight:0,reps:0,volume:0,duration:0,distance:0};
+    const kinds=[['weight','kg'],['reps','reps'],['volume','kg'],['duration','s'],['distance','km']];
+    for(const [k,unit] of kinds){ if(cur[k]>prev[k] && cur[k]>0){ prCount++; xp+=25; const e=exById(exId); newRecords.push(esc(e.name)+' — novo recorde ('+k+'): '+cur[k]+' '+unit); } }
+    u.records[exId]=cur;
   }
+  const boostPct=Math.max(0,Math.min(100,u.pendingXpBoost||0));
+  const boostBonus=boostPct>0?Math.round(xp*boostPct/100):0; xp+=boostBonus; u.pendingXpBoost=0;
+  const coins=20+doneSets*2+prCount*10;
+  let dmg=bossDamage(b); if((setsByMuscle[b.weakness]||0)>=3) dmg+=40;
+  u.totalXp+=xp; u.coins+=coins;
+  u.workouts.push({routineName:m.routineName,date:today,xp:xp,volumeKg:vol,cardioMin:Math.round(cardioMin*10)/10,cardioKm:Math.round(cardioKm*100)/100,day:m.day||1,repsTotal:repsTotal,sets:m.exercises,coins:coins,prCount:prCount});
+  u.streak=calcStreak(u);
+  const lv=levelFromXp(u.totalXp); const leveledUp=lv.level>u.level; u.level=lv.level;
+  u.bossHp=Math.max(0,u.bossHp-dmg); u.bossDamageTotal=(u.bossDamageTotal||0)+dmg;
+  const defeated=u.bossHp===0;
+  const weekWorkouts=u.workouts.filter(w=>w.date>=wk).length;
+  const weekDays=new Set(u.workouts.filter(w=>w.date>=wk).map(w=>w.date)).size;
+  let lootMsg='';
+  if(weekWorkouts>=1 && !u.lootClaims.includes(wk+'-first')){ const it=chapterLoot(u,'first',wk); lootMsg+='<br>Loot: '+esc(it.name)+' ('+esc(it.bonus)+')'; }
+  if(weekDays>=3 && !u.lootClaims.includes(wk+'-days')){ const it=chapterLoot(u,'days',wk); lootMsg+='<br>Loot (3 dias na semana): '+esc(it.name); }
+  if(defeated){ defeatBoss(u,b); lootMsg+='<br><b>'+t('bossDown')+'</b> '+esc(b.name)+' — loot: '+esc(b.loot); }
+  checkAchievements(u);
   saveDB(); state.mission=null; closeModal();
-  if(MODE==='supabase' && state.user.supabaseId){ supabaseInsert('workouts',{owner:state.user.supabaseId,routine_name:m.routineName,xp,volume_kg:vol,cardio_min:cardioMin,cardio_km:cardioKm,sets:m.exercises,boss_damage:dmg,boss_defeated:defeated}); if(defeated) supabaseInsert('boss_defeats',{owner:state.user.supabaseId,boss_id:b.id,chapter:u.chapter,cycle:u.cycle}); }
-  showModal(`<h3>${t('missionDone')}</h3><p>+${xp} XP · ${fmtKg(vol)} · Dano ao boss: ${dmg}</p>${defeated?`<p><b>${t('bossDown')}</b> ${esc(b.name)} — loot: ${esc(b.loot)}</p>`:''}<button class="primary" onclick="closeModal();go('home')">OK</button>`);
-  if(MODE==='supabase') syncProfileToSupabase();
+  if(MODE==='supabase' && state.user.supabaseId){ supabaseInsert('workouts',{owner:state.user.supabaseId,routine_name:m.routineName,xp:xp,volume_kg:vol,cardio_min:cardioMin,cardio_km:cardioKm,sets:m.exercises,boss_damage:dmg,boss_defeated:defeated}); if(defeated) supabaseInsert('boss_defeats',{owner:state.user.supabaseId,boss_id:b.id,chapter:u.chapter,cycle:u.cycle}); syncProfileToSupabase(); }
+  showModal(`<h3>${t('missionDone')}</h3><p style="font-size:34px;text-align:center" class="sage"><b>+${xp} XP</b></p>
+  ${boostPct>0?`<p class="small gold" style="text-align:center">Impulso de loot (+${boostPct}%): +${boostBonus} XP extras</p>`:''}
+  ${leveledUp?`<p class="sage" style="text-align:center"><b>Subiu para o nível ${u.level}!</b></p>`:''}
+  ${defeated?`<p class="terra" style="text-align:center"><b>O boss caiu nesta semana!</b></p>`:''}
+  <div class="grid2"><div class="card">🪙 Moedas<br><b>+${coins}</b></div><div class="card">🏆 Recordes<br><b>${prCount}</b></div><div class="card">Volume<br><b>${fmtKg(vol)}</b></div><div class="card">Dano ao boss<br><b>${dmg}</b></div></div>
+  ${cardioMin>0||cardioKm>0?`<p class="small muted">Cardio: ${cardioMin} min · ${cardioKm} km</p>`:''}
+  ${newRecords.length?'<p class="small gold">'+newRecords.join('<br>')+'</p>':''}
+  ${lootMsg?`<p class="small">${lootMsg}</p>`:''}
+  <div class="row"><button class="primary" onclick="closeModal();go('home')">Voltar ao início</button><button onclick="closeModal();go('backpack')">Abrir mochila</button></div>`);
 }
-async function syncProfileToSupabase(){ if(!sb||!state.user.supabaseId) return; const u=state.user; await sb.from('profiles').update({level:u.level,total_xp:u.totalXp,coins:u.coins,chapter:u.chapter,cycle:u.cycle,boss_id:u.bossId,boss_hp:u.bossHp}).eq('id',u.supabaseId); }
-// Carrega dados compartilhados do Supabase (amigos, treinos conjuntos, perfis)
-// para que Mah e Ramiro se vejam de verdade. Falha silenciosa -> modo local.
-async function loadSupabaseData(myId){
-  try{
-    const {data:profs}=await sb.from('profiles').select('*');
-    (profs||[]).forEach(p=>{ const m=mapSupabaseProfile(p); db.users[p.email]=Object.assign(db.users[p.email]||{}, m); });
-    const {data:fr}=await sb.from('friendships').select('*').eq('user_id',myId);
-    db.friendships[state.user.email]=(fr||[]).map(r=>{ const f=(profs||[]).find(p=>p.id===r.friend_id); return f?f.email:null; }).filter(Boolean);
-    const {data:jw}=await sb.from('joint_workouts').select('*').or(`host_id.eq.${myId},guest_id.eq.${myId}`);
-    db.joint=(jw||[]).map(j=>({id:j.id,host:'',hostName:'',guest:'',guestName:'',routineName:j.routine_name,exercises:j.exercises||[],sets:{},supabaseId:j.id}));
-    // nomes dos participantes
-    db.joint.forEach(j=>{ const row=(jw||[]).find(x=>x.id===j.id); const h=(profs||[]).find(p=>p.id===row.host_id), g=(profs||[]).find(p=>p.id===row.guest_id); j.host=h?h.email:''; j.hostName=h?h.hero_name:''; j.guest=g?g.email:''; j.guestName=g?g.hero_name:''; });
-  }catch(e){ console.warn('Supabase shared load falhou, usando dados locais', e); }
-}
-async function supabaseInsert(table,row){ if(!sb) return null; const {data,error}=await sb.from(table).insert(row).select().single(); if(error) console.warn('insert',table,error.message); return data; }
-
-// ---------- Boss ----------
-function bossModal(id){ const b=D.BOSSES.find(x=>x.id===id); if(!b) return;
-  showModal(`<h3>${esc(b.name)}</h3>${bossArt(b)}<p><b>HP:</b> ${b.hp} · <b>Fraqueza:</b> ${b.weakness} · <b>Loot:</b> ${esc(b.loot)}</p><p>${esc(b.story)}</p><p class="muted"><i>“${esc(b.taunt)}”</i></p>${b.pro?'<p class="pill">PRO extra</p>':''}<button class="primary" onclick="closeModal()">Fechar</button>`);
+// ---------- Guia de exercício (bonequinho animado, protótipo diagrams.tsx) ----------
+function guideTemplateFor(e){
+  if(!e || !e.guide) return null;
+  return GUIDES[e.guide] || null;
 }
 function guideModal(id){
-  const e=D.EXERCISES.find(x=>x.id===id); if(!e) return;
-  const custom=state.user.customExercises.find(x=>x.id===id);
-  if(custom){ showModal(`<h3>${esc(e.name)}</h3><p class="muted">Exercício criado por você — sem guia de execução.</p><button onclick="closeModal()">Fechar</button>`); return; }
-  showModal(`<h3>${esc(e.name)}</h3>
-  <svg class="stick" viewBox="0 0 200 120"><circle cx="100" cy="25" r="10" fill="none" stroke="currentColor" stroke-width="3"/><line x1="100" y1="35" x2="100" y2="70" stroke="currentColor" stroke-width="3"/><line x1="100" y1="45" x2="70" y2="60" stroke="currentColor" stroke-width="3"/><line x1="100" y1="45" x2="130" y2="60" stroke="currentColor" stroke-width="3"/><line x1="100" y1="70" x2="75" y2="105" stroke="currentColor" stroke-width="3"/><line x1="100" y1="70" x2="125" y2="105" stroke="currentColor" stroke-width="3"/>${e.equip?`<rect x="60" y="100" width="80" height="6" fill="none" stroke="currentColor"/>`:''}</svg>
-  <p><b>1 · Posição inicial</b> — prepare-se com controle.<br><b>2 · Posição final</b> — execute com técnica, volte devagar.</p><p class="muted small">${esc(e.muscle)} · ${esc(e.equip||'Sem equipamento')} · Guia animado com bonequinho de palito e equipamento simplificado.</p><button onclick="closeModal()">Fechar</button>`);
+  const e=exById(id); if(!e) return;
+  if(e.custom){ showModal(`<h3>${esc(e.name)}</h3><p class="muted">Exercício criado por você — sem guia de execução.</p><button onclick="closeModal()">Fechar</button>`); return; }
+  const tpl=guideTemplateFor(e);
+  if(!tpl){ showModal(`<h3>${esc(e.name)}</h3><p class="muted">Guia em breve.</p><button onclick="closeModal()">Fechar</button>`); return; }
+  const steps=(e.how||'').split('. ').filter(Boolean).map(s=>s.replace(/\.$/,''));
+  state.guidePlaying=!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  showModal(`<p class="small muted">Guia do exercício</p><h3>${esc(e.name)}</h3>
+  <div class="row"><span class="pill">${esc(e.muscle)}</span><span class="pill">${esc(e.equip||'Peso do corpo')}</span><span class="pill">${esc(e.level||'')}</span></div>
+  <div class="stickWrap"><svg id="guideSvg" class="stick" viewBox="0 0 170 190" style="height:220px"></svg>
+  <div class="guideBtns"><button id="guidePlayBtn" onclick="toggleGuidePlay()">${state.guidePlaying?'❚❚ Pausar animação':'▶ Reproduzir animação'}</button></div>
+  <div class="bar"><i id="guideBar" style="width:0%;background:#4a7c59"></i></div>
+  <p class="guidePhase" id="guidePhase">1 · Posição inicial</p></div>
+  <div class="card"><b>1 · Posição inicial</b><p class="small">${esc(tpl.capStart)}</p></div>
+  <div class="card"><b>2 · Posição final</b><p class="small">${esc(tpl.capEnd)}</p></div>
+  ${steps.length?`<div class="card"><b>Como executar</b><ol class="small">${steps.map(s=>`<li>${esc(s)}.</li>`).join('')}</ol></div>`:''}
+  <div class="card" style="background:var(--sage-dim)"><b>Dica de execução</b><p class="small">${esc(D.PATTERN_CUES[e.pattern]||'Execute com controle, sentindo o grupo muscular trabalhar.')}</p></div>
+  <p class="muted small">Desenhos de contorno animados a partir das poses reais de execução (base Free Exercise DB).</p>
+  <button onclick="closeModal()">Fechar</button>`);
+  startGuideAnim(tpl);
 }
+function toggleGuidePlay(){ state.guidePlaying=!state.guidePlaying; const b=$('#guidePlayBtn'); if(b) b.textContent=state.guidePlaying?'❚❚ Pausar':'▶ Reproduzir'; }
+function smooth(x){ return x*x*(3-2*x); }
+function cyclePhase(ct){ if(ct<0.36) return smooth(ct/0.36); if(ct<0.5) return 1; if(ct<0.86) return 1-smooth((ct-0.5)/0.36); return 0; }
+function tri(x){ x=x-Math.floor(x); return x<0.5? x*2 : 2-x*2; }
+function lpPt(a,b,t){ return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t]; }
+function startGuideAnim(tpl){
+  const svg=$('#guideSvg'); if(!svg) return;
+  const CYCLE=2600; let start=performance.now(); let frozenAt=null;
+  const INK='#2b2721', EQUIP='#7d7462', FAINT='#9a917c';
+  function draw(now){
+    if(!document.body.contains(svg)){ return; }
+    if(!state.guidePlaying){ if(frozenAt===null) frozenAt=now; }
+    else if(frozenAt!==null){ start+=now-frozenAt; frozenAt=null; }
+    const ct=((now-start)%CYCLE)/CYCLE;
+    let t, pose, farPose=null;
+    if(tpl.gait){
+      t=ct;
+      pose={}; Object.keys(tpl.start).forEach(k=>{ pose[k]=lpPt(tpl.start[k],tpl.end[k],tri(ct)); });
+      farPose={}; Object.keys(tpl.start).forEach(k=>{ pose[k]=pose[k]; farPose[k]=lpPt(tpl.start[k],tpl.end[k],tri(ct+0.5)); });
+      const bob=-1.8*(0.5-0.5*Math.cos(ct*Math.PI*4));
+      Object.keys(pose).forEach(k=>{ pose[k]=[pose[k][0],pose[k][1]+bob]; farPose[k]=[farPose[k][0],farPose[k][1]+bob]; });
+    } else {
+      t=cyclePhase(ct);
+      pose={}; Object.keys(tpl.start).forEach(k=>{ pose[k]=lpPt(tpl.start[k],tpl.end[k],t); });
+    }
+    const ground=tpl.ground||182;
+    let s=`<rect width="170" height="190" fill="#f7f2e3"/><line x1="10" y1="${ground}" x2="160" y2="${ground}" stroke="${FAINT}" stroke-width="2"/>`;
+    s+=equipBackSVG(tpl,pose,EQUIP);
+    if(farPose) s+=figureSVG(farPose,tpl.view,INK,0.35);
+    s+=figureSVG(pose,tpl.view,INK,1);
+    s+=equipFrontSVG(tpl,pose,EQUIP);
+    if(tpl.arrow && !tpl.gait) s+=`<path d="${tpl.arrow}" fill="none" stroke="${FAINT}" stroke-width="2" stroke-dasharray="4 3"/>`;
+    svg.innerHTML=s;
+    const bar=$('#guideBar'), ph=$('#guidePhase');
+    if(bar) bar.style.width=Math.round((tpl.gait?ct:t)*100)+'%';
+    if(ph) ph.textContent=(t>=0.5?'2 · Posição final':'1 · Posição inicial');
+    state.guideRaf=requestAnimationFrame(draw);
+  }
+  state.guideRaf=requestAnimationFrame(draw);
+}
+function figureSVG(p,view,ink,op){
+  const L=(a,b)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let s=`<g opacity="${op}">`;
+  if(view==='front'){
+    s+=`<circle cx="${p.head[0]}" cy="${p.head[1]}" r="10.5" fill="#f7f2e3" stroke="${ink}" stroke-width="4.5"/>`;
+    s+=L(p.shL,p.hipL)+L(p.shR,p.hipR)+`<line x1="${p.shL[0]}" y1="${p.shL[1]}" x2="${p.shR[0]}" y2="${p.shR[1]}" stroke="${ink}" stroke-width="5" stroke-linecap="round"/>`;
+    s+=L(p.shL,p.elL)+L(p.elL,p.wrL)+L(p.shR,p.elR)+L(p.elR,p.wrR);
+    s+=L(p.hipL,p.knL)+L(p.knL,p.anL)+L(p.hipR,p.knR)+L(p.knR,p.anR);
+  } else {
+    s+=`<circle cx="${p.head[0]}" cy="${p.head[1]}" r="10.5" fill="#f7f2e3" stroke="${ink}" stroke-width="4.5"/>`;
+    s+=L(p.neck,p.hip)+L(p.sh,p.el)+L(p.el,p.wr)+L(p.hip,p.kn)+L(p.kn,p.an);
+  }
+  return s+'</g>';
+}
+function equipBackSVG(tpl,p,c){
+  const g=tpl.ground||182; const e=tpl.equip; let s='';
+  const line=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w||3.5}" stroke-linecap="round"/>`;
+  const rect=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${c}" stroke-width="3.5" rx="2"/>`;
+  if(tpl.view==='front'){
+    if(e==='barbell-shoulders'){ const y=(p.shL[1]+p.shR[1])/2-7; s+=line(6,y,164,y,4)+rect(14,y-17,9,34)+rect(147,y-17,9,34)+rect(25,y-12,6,24)+rect(139,y-12,6,24); }
+    if(e==='cable-top-front'){ s+=line(8,4,p.wrL[0],p.wrL[1])+line(162,4,p.wrR[0],p.wrR[1])+`<circle cx="8" cy="4" r="4.5" fill="none" stroke="${c}" stroke-width="3.5"/><circle cx="162" cy="4" r="4.5" fill="none" stroke="${c}" stroke-width="3.5"/>`; }
+    if(e==='pullup-bar'){ const y=Math.min(p.wrL[1],p.wrR[1]); s+=line(8,y,162,y,5); }
+    if(e==='machine-frame'){ s+=rect(20,20,130,150)+line(85,20,85,60); }
+    if(e==='rope'){ s+=`<ellipse cx="85" cy="120" rx="55" ry="55" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="6 4"/>`; }
+  } else {
+    if(e==='bench'||e==='bench-incline'){ s+=rect(20,120,130,10)+line(30,130,30,g)+line(140,130,140,g); }
+    if(e==='bench-behind'){ s+=rect(20,120,130,10)+line(30,130,30,g)+line(140,130,140,g); }
+    if(e==='bench-shoulders'){ s+=rect(20,120,130,10)+line(30,130,30,g)+line(140,130,140,g); }
+    if(e==='legpress'){ s+=line(30,g,110,80,5)+rect(100,60,40,30); }
+    if(e==='seat-machine'){ s+=rect(20,40,30,120)+line(50,60,120,60); }
+    if(e==='machine-frame'){ s+=rect(20,20,130,150); }
+    if(e==='treadmill'){ s+=line(20,g,150,g,5)+line(140,g,140,g-55,4)+rect(130,g-70,24,14); }
+    if(e==='bike'){ s+=`<circle cx="55" cy="150" r="22" fill="none" stroke="${c}" stroke-width="3.5"/><circle cx="120" cy="150" r="22" fill="none" stroke="${c}" stroke-width="3.5"/>`+line(55,150,120,150)+line(85,120,55,150)+line(85,120,120,150); }
+    if(e==='elliptical'){ s+=line(40,g,140,g,4)+`<ellipse cx="90" cy="150" rx="45" ry="12" fill="none" stroke="${c}" stroke-width="3"/>`; }
+    if(e==='stairs'){ for(let i=0;i<4;i++) s+=rect(30+i*28,g-14-i*14,28,14); }
+    if(e==='pool'){ for(let i=0;i<3;i++) s+=`<path d="M 10 ${150+i*10} q 20 -8 40 0 t 40 0 t 40 0" fill="none" stroke="${c}" stroke-width="3"/>`; }
+    if(e==='roman-chair'){ s+=rect(110,90,30,60)+line(110,150,110,g); }
+    if(e==='parallel-bars'){ s+=line(20,110,150,110,5)+line(30,110,30,g)+line(140,110,140,g); }
+    if(e==='scott'){ s+=line(60,90,110,140,5)+rect(55,85,60,10); }
+    if(e==='step'){ s+=rect(60,g-16,60,16); }
+    if(e==='cable-top-side'){ s+=line(150,10,p.wr[0],p.wr[1])+`<circle cx="150" cy="10" r="4.5" fill="none" stroke="${c}" stroke-width="3.5"/>`; }
+    if(e==='cable-low-side'){ s+=line(150,g,p.wr[0],p.wr[1])+`<circle cx="150" cy="${g}" r="4.5" fill="none" stroke="${c}" stroke-width="3.5"/>`; }
+    if(e==='cable-ankle'){ s+=line(150,g,p.an[0],p.an[1]); }
+  }
+  return s;
+}
+function equipFrontSVG(tpl,p,c){
+  const e=tpl.equip; let s='';
+  const line=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w||3.5}" stroke-linecap="round"/>`;
+  if(tpl.view==='front'){
+    if(e==='dumbbells-front'){ s+=`<rect x="${p.wrL[0]-6}" y="${p.wrL[1]-4}" width="12" height="8" fill="none" stroke="${c}" stroke-width="3"/>`+`<rect x="${p.wrR[0]-6}" y="${p.wrR[1]-4}" width="12" height="8" fill="none" stroke="${c}" stroke-width="3"/>`; }
+    if(e==='barbell-hands-front'){ const y=(p.wrL[1]+p.wrR[1])/2; s+=line(10,y,160,y,4); }
+    if(e==='dumbbell-side'){ s+=`<rect x="${p.wr[0]-6}" y="${p.wr[1]-4}" width="12" height="8" fill="none" stroke="${c}" stroke-width="3"/>`; }
+  } else {
+    if(e==='barbell-side'){ s+=line(p.wr[0]-40,p.wr[1],p.wr[0]+40,p.wr[1],4)+`<circle cx="${p.wr[0]-40}" cy="${p.wr[1]}" r="8" fill="none" stroke="${c}" stroke-width="3"/><circle cx="${p.wr[0]+40}" cy="${p.wr[1]}" r="8" fill="none" stroke="${c}" stroke-width="3"/>`; }
+    if(e==='barbell-lying'){ s+=line(p.wr[0]-40,p.wr[1],p.wr[0]+40,p.wr[1],4); }
+    if(e==='dumbbell-side'){ s+=`<rect x="${p.wr[0]-6}" y="${p.wr[1]-4}" width="12" height="8" fill="none" stroke="${c}" stroke-width="3"/>`; }
+  }
+  return s;
+}
+
 // ---------- Social / PvP / ranking / conjunto ----------
-function friends(){ return (db.friendships[state.user.email]||[]).map(em=>db.users[em]).filter(Boolean); }
+function friends(){ const real=(db.friendships[state.user.email]||[]).map(em=>db.users[em]).filter(Boolean); return [...real, ...manualFriendsOf()]; }
+function allUsers(){ return Object.values(db.users); }
 function viewSocial(){
   const fr=friends();
-  return `<div class="card"><h3>Social — ${heroWord()}</h3>
-  <div class="row"><button onclick="state.socialTab='amigos';go('social')">Amigos</button><button onclick="state.socialTab='ranking';go('social')">Ranking</button><button onclick="state.socialTab='conjunto';go('social')">Treino conjunto</button></div>
-  ${state.socialTab==='amigos'?`
-    <input placeholder="Buscar por código (FRPG-…) ou nome do herói…" oninput="searchFriend(this.value)"><div id="friendList">${fr.map(f=>`<div class="exRow"><span><b>${esc(f.heroName)}</b> · ${esc(f.code)}<br><span class="muted small">Nv ${f.level} · ${f.totalXp} XP · ${f.workouts.length} missões</span></span><button onclick="pvpModal('${esc(f.email)}')">PvP</button></div>`).join('')||'<p class="muted">Nenhum amigo ainda.</p>'}</div>
-    <p class="small muted">Seu código: <b>${esc(state.user.code)}</b></p>`:''}
-  ${state.socialTab==='ranking'?rankingView():''}
-  ${state.socialTab==='conjunto'?jointView():''}</div>`;
+  const u=state.user, st=friendStats(u);
+  return `<div class="card"><h3>Guilda &amp; PvP</h3><p class="muted small">Busque amigos por nome ou código de heroína e duele nos treinos.</p></div>
+  <details class="collapse" open><summary>Meu código de heroína</summary>
+    <p style="font-family:Oswald;font-size:26px;color:var(--gold);letter-spacing:.08em;text-align:center">${esc(u.code)}</p>
+    <p class="small muted">Passe este código e os números abaixo para um amigo te adicionar e duelar com você.</p>
+    <div class="grid2">
+      <div class="card">Nível<br><b>${st.level}</b></div><div class="card">XP total<br><b>${st.totalXp}</b></div>
+      <div class="card">Missões na semana<br><b>${st.weekWorkouts}</b></div><div class="card">Volume na semana<br><b>${fmtKg(st.weekVolume)}</b></div>
+      <div class="card">Ofensiva<br><b>${st.streak} dia(s)</b></div>
+    </div></details>
+  <details class="collapse" open><summary>Rankings do mês</summary>
+    <p class="small muted">Mensal · reinicia dia 1º · nota = média de XP, dano no boss e frequência · top 3 ganha a medalha do mês.</p>
+    ${rankingView()}</details>
+  <details class="collapse" open><summary>Treino conjunto</summary>${jointView()}</details>
+  <details class="collapse" open><summary>Amigos da guilda</summary>
+    <div class="row between"><input placeholder="Procurar amigo pelo nome ou código…" oninput="searchFriend(this.value)" style="flex:1"><button onclick="showFriendForm()">+ Adicionar amigo</button></div>
+    <div id="friendList">${fr.map(f=>{ const s=friendStats(f); return `<div class="exRow"><span onclick="miniProfile('${esc(f.email)}')" style="cursor:pointer"><b>${esc(f.heroName)}</b> · <span class="gold">${esc(f.code)}</span><br><span class="muted small">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · ${s.totalXp} XP · ${s.weekWorkouts} missões na semana · ofensiva ${s.streak}</span></span><span><button onclick="pvpModal('${esc(f.email)}')">⚔ Duelar</button> <button onclick="miniProfile('${esc(f.email)}')">Perfil</button>${f.manual?` <button onclick="showFriendForm('${esc(f.email)}')">Editar</button> <button onclick="removeFriend('${esc(f.email)}')">Remover</button>`:''}</span></div>`; }).join('')||'<p class="muted">Nenhum amigo na guilda ainda. Compartilhe seu código com quem também treina e adicione o código dela aqui para duelar.</p>'}</div>
+    <div id="friendFormBox"></div></details>`;
 }
 function searchFriend(q){
-  const all=Object.values(db.users).filter(u=>u.email!==state.user.email && (u.code.toLowerCase().includes(q.toLowerCase().replace('frpg-',''))||u.heroName.toLowerCase().includes(q.toLowerCase())));
-  const el=$('#friendList'); if(el) el.innerHTML=all.map(f=>`<div class="exRow"><span><b>${esc(f.heroName)}</b> · ${esc(f.code)}</span><button onclick="addFriend('${esc(f.email)}')">Adicionar</button></div>`).join('')||'<p class="muted">Nenhum herói encontrado.</p>';
+  const needle=q.toLowerCase().replace('frpg-','');
+  const all=[...Object.values(db.users).filter(u=>u.email!==state.user.email), ...manualFriendsOf()];
+  const hits=all.filter(u=>u.code.toLowerCase().includes(needle)||u.heroName.toLowerCase().includes(q.toLowerCase()));
+  const el=$('#friendList'); if(!el) return;
+  el.innerHTML=hits.map(f=>`<div class="exRow"><span><b>${esc(f.heroName)}</b> · ${esc(f.code)}</span>${f.manual?`<button onclick="showFriendForm('${esc(f.email)}')">Editar</button>`:`<button onclick="addFriend('${esc(f.email)}')">Adicionar</button>`}</div>`).join('')||'<p class="muted">Nenhum amigo com esse nome ou código.</p>';
 }
-function addFriend(email){ (db.friendships[state.user.email]=db.friendships[state.user.email]||[]).push(email); saveDB(); alert(t('friendAdded')); go('social'); }
+function addFriend(email){ (db.friendships[state.user.email]=db.friendships[state.user.email]||[]).push(email); saveDB(); if(MODE==='supabase' && state.user.supabaseId && db.users[email] && db.users[email].supabaseId) supabaseInsert('friendships',{user_id:state.user.supabaseId,friend_id:db.users[email].supabaseId}); alert(t('friendAdded')); go('social'); }
+function miniProfile(email){
+  const f=findUserByKey(email); if(!f) return;
+  const s=friendStats(f);
+  const byMuscle={}; if(!f.manual) (f.workouts||[]).forEach(w=>{(w.sets||[]).forEach(ex=>{ const e=exById(ex.id); if(e) byMuscle[e.muscle]=(byMuscle[e.muscle]||0)+ex.sets.length; }); });
+  const maxV=Math.max(1,...Object.values(byMuscle));
+  const ranked=rankingEntries('geral');
+  const best={xp:Math.max(1,...ranked.map(r=>r.xp)),dmg:Math.max(1,...ranked.map(r=>r.bossDamage)),freq:Math.max(1,...ranked.map(r=>r.workouts))};
+  const me=ranked.find(r=>r.email===f.email);
+  const monthChart=[['XP no mês',s.monthXp,best.xp],['Dano no boss',s.monthBossDamage,best.dmg],['Frequência',s.monthWorkouts,best.freq]];
+  showModal(`<h3>${esc(f.heroName)}</h3><div class="avatarWrap">${f.manual?`<div style="font-size:64px">🛡️</div>`:avatarSVG(f,120)}</div>
+  <p class="muted">${esc((D.CLASSES.find(c=>c.id===f.classId)||{}).name||'')} · Nível ${s.level} · Capítulo ${f.chapter||1}${me?' · '+me.place+'º — '+me.score+' Nota':''} · ${esc(f.code||'')}</p>
+  <div class="grid2">
+    <div class="card">XP total<br><b>${s.totalXp}</b></div><div class="card">Missões na semana<br><b>${s.weekWorkouts}</b></div>
+    <div class="card">Volume na semana<br><b>${fmtKg(s.weekVolume)}</b></div><div class="card">XP no mês<br><b>${s.monthXp}</b></div>
+    <div class="card">Dano nos bosses<br><b>${s.monthBossDamage}</b></div><div class="card">Treinos no mês<br><b>${s.monthWorkouts}</b></div>
+  </div>
+  <h4>Desempenho no mês</h4>${monthChart.map(([l,v,bv])=>`<div class="graphRow"><span>${l}</span><span>${v}</span></div><div class="bar"><i style="width:${Math.round(v/bv*100)}%;background:var(--gold)"></i></div>`).join('')}
+  ${!f.manual?`<h4>Por grupo muscular</h4>${Object.entries(byMuscle).map(([m,v])=>`<div class="graphRow"><span>${esc(m)}</span><span>${v} séries</span></div><div class="bar"><i style="width:${Math.round(v/maxV*100)}%"></i></div>`).join('')||'<p class="muted">Sem treinos ainda.</p>'}`:''}
+  ${f.showcase&&f.showcase.length?`<h4>Vitrine de medalhas</h4><div class="medalRow">${f.showcase.map(id=>`<span class="medalChip">🏅 ${esc(medalName(id))}</span>`).join('')}</div>`:''}
+  <div class="row"><button onclick="pvpModal('${esc(f.email)}')">⚔️ Duelar</button><button onclick="closeModal()">Fechar</button></div>`);
+}
 function pvpModal(email){
-  const f=db.users[email], u=state.user; if(!f) return;
-  const score=x=>x.totalXp + x.workouts.length*50 + (x.bossDefeats?.length||0)*100;
-  const win=score(u)>=score(f)?u:f;
-  showModal(`<h3>PvP — ${esc(u.heroName)} × ${esc(f.heroName)}</h3>
-  <p>XP: ${u.totalXp} × ${f.totalXp}</p><div class="bar"><i style="width:${u.totalXp/Math.max(1,u.totalXp+f.totalXp)*100}%"></i></div>
-  <p>Missões: ${u.workouts.length} × ${f.workouts.length}</p><p>Bosses: ${(u.bossDefeats||[]).length} × ${(f.bossDefeats||[]).length}</p>
-  <p><b>Vencedor(a): ${esc(win.heroName)}</b> 🏆</p><button onclick="closeModal()">Fechar</button>`);
+  const f=findUserByKey(email), u=state.user; if(!f) return;
+  const a=friendStats(u), b=friendStats(f);
+  const metrics=[
+    {name:'Nível',a:a.level,b:b.level},
+    {name:'XP total',a:a.totalXp,b:b.totalXp},
+    {name:'Missões na semana',a:a.weekWorkouts,b:b.weekWorkouts},
+    {name:'Volume na semana',a:a.weekVolume,b:b.weekVolume},
+    {name:'Ofensiva',a:a.streak,b:b.streak},
+  ];
+  const filter=state.pvpFilter||'status';
+  const shown=filter==='experiencia'?metrics.slice(0,2):filter==='volume'?metrics.slice(3,4):metrics;
+  let winsA=0, winsB=0; metrics.forEach(m=>{ if(m.a>m.b) winsA++; else if(m.b>m.a) winsB++; });
+  const winner=winsA>winsB?u:winsB>winsA?f:null;
+  const bar=(x,y,fmt)=>{ const mx=Math.max(1,x,y); return `<div class="graphRow"><span>${fmt(x)}</span><span>${fmt(y)}</span></div><div class="bar"><i style="width:${Math.round(x/mx*100)}%"></i></div><div class="bar"><i style="width:${Math.round(y/mx*100)}%;background:var(--gold)"></i></div>`; };
+  let body='';
+  if(filter==='frequencia'){
+    const weeks=[0,0,0,0,0,0,0,0]; const now=new Date();
+    (u.workouts||[]).forEach(w=>{ const d=new Date(w.date); const diff=Math.floor((now-d)/86400000); if(diff>=0&&diff<56) weeks[7-Math.floor(diff/7)]++; });
+    const max=Math.max(1,...weeks);
+    body=`<h4>Sua frequência de treino</h4><p class="small muted">Missões concluídas por semana, nas últimas 8 semanas.</p>
+    ${weeks.map((v,i)=>`<div class="graphRow"><span>Semana ${i+1}</span><span>${v} missões</span></div><div class="bar"><i style="width:${Math.round(v/max*100)}%"></i></div>`).join('')}
+    <div class="grid2"><div class="card">Você · Missões<br><b>${a.weekWorkouts}</b></div><div class="card">${esc(f.heroName)} · Missões<br><b>${b.weekWorkouts}</b></div><div class="card">Você · Ofensiva<br><b>${a.streak} dia(s)</b></div><div class="card">${esc(f.heroName)} · Ofensiva<br><b>${b.streak} dia(s)</b></div></div>`;
+  } else {
+    body=shown.map(m=>`<p><b>${m.name}</b></p>${bar(m.a,m.b,v=>m.name==='Volume na semana'?fmtKg(v):String(v))}`).join('');
+  }
+  showModal(`<h3>PvP — Duelo de treinos</h3>
+  <p>${esc(u.heroName)} ${winsA} × ${winsB} ${esc(f.heroName)}</p>
+  <p class="gold" style="text-align:center"><b>${winner?'Vencedor(a): '+esc(winner.heroName):'Empate técnico — a próxima missão decide.'}</b></p>
+  <p class="small muted">${winner===u?'Você está vencendo este duelo. Segure a ofensiva!':winner?'Seu amigo está na frente. Uma missão hoje vira o jogo!':'Empate — quem treinar primeiro leva.'}</p>
+  <div class="row"><button class="${filter==='status'?'chip goldOn':''}" onclick="state.pvpFilter='status';pvpModal('${esc(f.email)}')">Status</button><button onclick="state.pvpFilter='experiencia';pvpModal('${esc(f.email)}')">Experiência</button><button onclick="state.pvpFilter='volume';pvpModal('${esc(f.email)}')">Volume</button><button onclick="state.pvpFilter='frequencia';pvpModal('${esc(f.email)}')">Frequência</button></div>
+  <p class="small muted">Você (verde) × ${esc(f.heroName)} (dourado) — barras em % do maior.</p>
+  ${body}
+  <button onclick="closeModal()">Fechar</button>`);
 }
 function rankingView(){
-  const all=[state.user,...friends()];
-  const score=u=>Math.round((u.totalXp + (u.bossDefeats?.length||0)*100 + u.workouts.length*20)/3);
-  const sorted=[...all].sort((a,b)=>score(b)-score(a)).slice(0,10);
-  const meIdx=sorted.findIndex(u=>u.email===state.user.email);
-  return `<p class="small muted">Ranking mensal (reseta dia 1) — média de XP, dano ao boss e frequência. Top 3 ganham borda especial e medalha do mês.</p>
-  ${sorted.map((u,i)=>`<div class="exRow"><span>${i<3?'🏅':''} <b>${esc(u.heroName)}</b> ${u.email===state.user.email?'(você)':''}</span><span>${score(u)} pts</span></div>`).join('')}
-  ${meIdx===-1?`<div class="exRow"><span><b>${esc(state.user.heroName)}</b> (você) — sua posição real</span><span>${score(state.user)} pts</span></div>`:''}`;
+  const pool=rankingEntries(state.rankTab||'geral');
+  const top=pool.slice(0,10);
+  const meIdx=pool.findIndex(u=>u.email===state.user.email);
+  const ym=new Date().toISOString().slice(0,7);
+  const theme=D.MONTH_THEMES[parseInt(ym.slice(5,7),10)-1];
+  const border=i=>i===0?'#c9a86a':i===1?'#b9bec4':i===2?'#b07a4a':'transparent';
+  const row=(u,i)=>{ const av=u.user&&!u.user.manual?`<div class="rankAvatar" style="border-color:${border(i)}">${avatarSVG(u.user,44)}</div>`:`<div class="rankAvatar" style="border-color:${border(i)};display:flex;align-items:center;justify-content:center">🛡️</div>`;
+    return `<div class="exRow" onclick="miniProfile('${esc(u.email)}')" style="cursor:pointer;align-items:center"><span style="display:flex;gap:8px;align-items:center">${av}<span><b>${i+1}º ${esc(u.heroName)}</b> ${u.isMe?'<span class="pill sage">Você</span>':''}<br><span class="muted small">XP no mês: ${u.xp} · Dano no boss: ${u.bossDamage} · Treinos: ${u.workouts}</span></span></span><span style="text-align:right"><b style="color:${border(i)==='transparent'?'inherit':border(i)}">${u.score}</b><br><span class="small muted">Nota</span></span></div>`; };
+  return `<div class="row"><button class="${(state.rankTab||'geral')==='geral'?'chip goldOn':''}" onclick="state.rankTab='geral';go('social')">Geral</button><button class="${state.rankTab==='guilda'?'chip goldOn':''}" onclick="state.rankTab='guilda';go('social')">Guilda</button></div>
+  <p class="small muted">${ym} · medalha do mês: <span style="color:${theme.color}">●</span> ${theme.icon} · toque numa linha para ver o perfil.</p>
+  ${top.length?top.map((u,i)=>row(u,i)).join(''):'<p class="muted">Sem pontos neste mês ainda — conclua uma missão para entrar no ranking.</p>'}
+  ${meIdx>=10?`<p class="small muted">···</p>${row(pool[meIdx],meIdx)}`:''}`;
 }
 function jointView(){
   const fr=friends();
-  return `<p class="small muted">Mesmos exercícios, dados individuais por participante.</p>
-  ${db.joint.filter(j=>j.host===state.user.email||j.guest===state.user.email).map(j=>`<div class="exRow"><span><b>${esc(j.routineName)}</b><br><span class="muted small">${esc(j.hostName)} + ${esc(j.guestName)} · ${Object.keys(j.sets||{}).length} participantes com séries</span></span><button onclick="openJoint('${j.id}')">Abrir</button></div>`).join('')}
+  return `<p class="small muted">Mesmos exercícios para os dois — cada um registra as próprias séries, reps e cargas.</p>
+  ${db.joint.filter(j=>j.host===state.user.email||j.guest===state.user.email).map(j=>`<div class="exRow"><span><b>${esc(j.routineName)}</b><br><span class="muted small">${esc(j.hostName)}: ${(j.sets[j.host]||[]).length} séries · ${esc(j.guestName)}: ${(j.sets[j.guest]||[]).length} séries</span></span><span>${j.done?'<span class="pill sage">Concluído</span>':''} <button onclick="openJoint('${j.id}')">Abrir</button></span></div>`).join('')||'<p class="muted">Nenhum treino conjunto ainda. Crie um e convide um amigo da guilda.</p>'}
   <div class="row"><select id="jointFriend">${fr.map(f=>`<option value="${esc(f.email)}">${esc(f.heroName)}</option>`).join('')}</select>
   <select id="jointRoutine">${state.user.routines.map(r=>`<option>${esc(r.name)}</option>`).join('')}</select>
-  <button class="primary" onclick="createJoint()">Criar treino conjunto</button></div>`;
+  <button class="primary" onclick="createJoint()">+ Novo treino conjunto</button></div>`;
 }
 function createJoint(){
   const guest=$('#jointFriend').value, routine=$('#jointRoutine').value; if(!guest) return alert('Adicione um amigo primeiro.');
-  const j={id:'j'+Date.now(),host:state.user.email,hostName:state.user.heroName,guest,guestName:db.users[guest].heroName,routineName:routine,exercises:(state.user.routines.find(r=>r.name===routine)||{exercises:[]}).exercises,sets:{}};
+  const j={id:'j'+Date.now(),host:state.user.email,hostName:state.user.heroName,guest,guestName:(findUserByKey(guest)||{}).heroName||guest,routineName:'Treino conjunto — '+routine,exercises:(state.user.routines.find(r=>r.name===routine)||{exercises:[]}).exercises,sets:{}};
   db.joint.push(j); saveDB();
-  if(MODE==='supabase' && state.user.supabaseId && db.users[guest].supabaseId){ supabaseInsert('joint_workouts',{host_id:state.user.supabaseId,guest_id:db.users[guest].supabaseId,routine_name:routine,exercises:j.exercises}).then(r=>{ if(r) j.supabaseId=r.id; }); }
+  if(MODE==='supabase' && state.user.supabaseId && db.users[guest] && db.users[guest].supabaseId){ supabaseInsert('joint_workouts',{host_id:state.user.supabaseId,guest_id:db.users[guest].supabaseId,routine_name:routine,exercises:j.exercises}).then(r=>{ if(r) j.supabaseId=r.id; }); }
+  alert('Treino conjunto criado! Bora treinar juntos.');
   openJoint(j.id);
 }
 function openJoint(id){
   const j=db.joint.find(x=>x.id===id); if(!j) return;
+  const other=j.host===state.user.email?j.guest:j.host;
+  const otherName=j.host===state.user.email?j.guestName:j.hostName;
+  const setLine=s=>{ const e=exById(s.exercise); if(s.km) return (s.min||0)+' min · '+s.km+' km'; if(s.seconds) return s.seconds+'s'; if(s.weight) return (s.reps||0)+'×'+s.weight+' kg'; return (s.reps||0)+' reps'; };
   showModal(`<h3>Treino conjunto — ${esc(j.routineName)}</h3><p class="muted">${esc(j.hostName)} + ${esc(j.guestName)} · mesmos exercícios, séries individuais</p>
-  ${j.exercises.map(eid=>{ const e=D.EXERCISES.find(x=>x.id===eid); return `<div class="exRow"><span>${esc(e?e.name:eid)}</span><button onclick="logJointSet('${id}','${eid}')">Registrar minha série</button></div>`; }).join('')}
-  <p class="small muted">Séries registradas: ${Object.entries(j.sets||{}).map(([k,v])=>`${esc(k)}: ${v.length}`).join(' · ')||'nenhuma'}</p><button onclick="closeModal()">Fechar</button>`);
+  ${j.exercises.map(eid=>{ const e=exById(typeof eid==='string'?eid:eid.id); const exId=typeof eid==='string'?eid:eid.id;
+    const mine=(j.sets[state.user.email]||[]).filter(s=>s.exercise===exId);
+    const theirs=(j.sets[other]||[]).filter(s=>s.exercise===exId);
+    return `<div class="card"><b>${esc(e?e.name:exId)}</b>
+    <p class="small sage"><b>Você</b>: ${mine.map(setLine).join(' · ')||'—'}</p>
+    <p class="small gold"><b>${esc(otherName)}</b>: ${theirs.map(setLine).join(' · ')||'—'}</p>
+    ${j.done?'':`<div class="row"><input id="jr-${exId}-reps" type="number" placeholder="Reps" style="width:90px"><input id="jr-${exId}-kg" type="number" placeholder="kg" style="width:90px"><button onclick="logJointSetForm('${id}','${exId}')">Registrar minha série</button></div>`}</div>`; }).join('')}
+  <div class="row">${j.done?'':`<button class="primary" onclick="finishJoint('${id}')">Concluir treino conjunto</button>`}<button onclick="removeJoint('${id}')">Remover</button><button onclick="closeModal()">Fechar</button></div>`);
 }
 function logJointSet(jid,eid){
   const j=db.joint.find(x=>x.id===jid); const reps=parseInt(prompt('Reps:','10')||'10',10);
-  (j.sets[state.user.email]=j.sets[state.user.email]||[]).push({exercise:eid,reps}); saveDB();
-  if(MODE==='supabase' && j.supabaseId && state.user.supabaseId) supabaseInsert('joint_sets',{joint_id:j.supabaseId,user_id:state.user.supabaseId,exercise_id:eid,reps});
+  (j.sets[state.user.email]=j.sets[state.user.email]||[]).push({exercise:eid,reps:reps}); saveDB();
+  if(MODE==='supabase' && j.supabaseId && state.user.supabaseId) supabaseInsert('joint_sets',{joint_id:j.supabaseId,user_id:state.user.supabaseId,exercise_id:eid,reps:reps});
   closeModal(); alert('Série registrada no treino conjunto!');
 }
 // ---------- Painel ----------
 function viewPainel(){
-  return `<div class="card"><h3>Crônica da jornada — Calendário</h3><div class="row">${Array.from({length:30},(_,i)=>`<span class="chip" onclick="alert('Dia '+(i+1)+' — '+(state.user.workouts.find(w=>new Date(w.date).getDate()===(i+1))?'missão registrada':'sem missão'))">${i+1}</span>`).join('')}</div></div>
-  <div class="card"><h3>Habilidades — gráficos</h3><p class="small muted">Filtro: <button onclick="alert('Filtro: grupo muscular')">Grupo muscular</button> <button onclick="alert('Filtro: duração')">Duração</button> <button onclick="alert('Filtro: ranking de exercícios')">Exercícios</button></p>
-  ${['Peito','Costas','Pernas','Ombros','Braços'].map(m=>{ const v=state.user.workouts.length*10+ m.length; return `<div class="row between"><span>${m}</span><span>${v}</span></div><div class="bar"><i style="width:${Math.min(100,v)}%"></i></div>`; }).join('')}</div>
-  <div class="card"><h3>Peso e medidas</h3><div class="row"><input id="wKg" placeholder="Peso (kg)" type="number"><input id="wWaist" placeholder="Cintura (cm)" type="number"><button onclick="addMeasure()">Salvar</button></div>
-  <p class="small muted">${state.user.measurements.map(m=>`${m.date}: ${m.weight} kg${m.waist?` · ${m.waist} cm`:''}`).join('<br>')||'Sem registros. Entrada manual — a sincronização com Apple Health / Health Connect é nativa, só no lançamento.'}</p></div>
-  <div class="card"><h3>Crônica mensal</h3><p>Missões: ${state.user.workouts.length} · Volume: ${fmtKg(state.user.workouts.reduce((a,w)=>a+(w.volumeKg||0),0))} · XP: ${state.user.totalXp}</p></div>
-  <div class="card"><h3>PRO — teste, sem cobrança</h3>${D.PRO_PLANS.map(p=>`<div class="exRow"><span><b>${p.name}</b> — ${p.price}${p.period}</span><span class="pill">TESTE LIBERADO</span></div>`).join('')}<p class="small muted">Plano atual: ${state.user.plan} (teste). Nenhum pagamento real é feito aqui.</p></div>
-  <button onclick="go('settings')">⚙️ Configurações</button>`;
+  const u=state.user;
+  if(state.panelView && state.panelView!=='menu'){
+    const titles={calendar:'Crônica da jornada',stats:'Habilidades',weight:'Peso e medidas',report:'Crônica mensal',trainer:'Personal trainer IA',pro:'FitRPG PRO'};
+    return `<div class="card"><button onclick="state.panelView='menu';go('painel')">‹ ${esc(titles[state.panelView]||'Painel')}</button></div>
+    ${state.panelView==='calendar'?panelCalendar():''}
+    ${state.panelView==='stats'?panelStats():''}
+    ${state.panelView==='weight'?panelWeight():''}
+    ${state.panelView==='report'?panelReport():''}
+    ${state.panelView==='trainer'?panelTrainer():''}
+    ${state.panelView==='pro'?panelPro():''}`;
+  }
+  return `<div class="card"><h3>Painel da guilda</h3><p class="muted small">Fora da batalha: sua crônica, suas habilidades, seu corpo e seus ajustes.</p>
+  <button class="primary" style="width:100%" onclick="go('backpack')">Abrir mochila</button></div>
+  <button class="tile" onclick="state.panelView='calendar';go('painel')"><span style="color:var(--gold)">${ICONS.calendar}</span><span><b>Crônica da jornada</b><span>Seus dias de treino no mês</span></span></button>
+  <button class="tile" onclick="state.panelView='stats';go('painel')"><span style="color:var(--sage)">${ICONS.chart}</span><span><b>Habilidades</b><span>Volume, missões e evolução como habilidades</span></span></button>
+  <button class="tile" onclick="state.panelView='weight';go('painel')"><span style="color:#f0a35e">${ICONS.ruler}</span><span><b>Peso e medidas</b><span>Acompanhe seu corpo mudar</span></span></button>
+  <button class="tile" onclick="state.panelView='report';go('painel')"><span style="color:var(--gold)">${ICONS.report}</span><span><b>Crônica mensal</b><span>O resumo do seu mês de batalha</span></span></button>
+  <button class="tile" onclick="state.panelView='trainer';go('painel')"><span style="color:var(--gold)">${ICONS.sparkles}</span><span><b>Personal trainer IA</b><span>Treinos personalizados (PRO)</span></span></button>
+  <button class="tile" onclick="state.panelView='pro';go('painel')"><span style="color:var(--gold)">${ICONS.crown}</span><span><b>FitRPG PRO</b><span>Missões ilimitadas, IA e sem anúncios</span></span></button>
+  <button class="tile" onclick="go('settings')"><span style="color:var(--muted)">${ICONS.gear}</span><span><b>Configurações</b><span>Idioma, unidades e tema</span></span></button>`;
 }
-function addMeasure(){ const w=parseFloat($('#wKg').value), c=parseFloat($('#wWaist').value); if(!w) return; state.user.measurements.push({date:new Date().toISOString().slice(0,10),weight:w,waist:c||null}); saveDB(); go('painel'); }
+function graphData(){
+  const u=state.user;
+  const byMuscle={}; u.workouts.forEach(w=>{(w.sets||[]).forEach(ex=>{ const e=exById(ex.id); if(e) byMuscle[e.muscle]=(byMuscle[e.muscle]||0)+ex.sets.length; }); });
+  const max=Math.max(1,...Object.values(byMuscle));
+  return `<p class="small"><b>Séries por grupo muscular</b></p>`+Object.entries(byMuscle).sort((a,b)=>b[1]-a[1]).map(([m,v])=>`<div class="graphRow"><span>${esc(m)}</span><span>${v} séries</span></div><div class="bar"><i style="width:${Math.round(v/max*100)}%"></i></div>`).join('')||'<p class="muted">Sem dados ainda — complete uma missão.</p>';
+}
+function addMeasure(){
+  const w=parseFloat(($('#wKg')||{}).value), c=parseFloat(($('#wWaist')||{}).value), ch=parseFloat(($('#wChest')||{}).value), a=parseFloat(($('#wArm')||{}).value), th=parseFloat(($('#wThigh')||{}).value), h=parseFloat(($('#wHip')||{}).value);
+  const d=($('#mDate')||{}).value||new Date().toISOString().slice(0,10);
+  if(!w && !c && !ch && !a && !th && !h){ alert('Preencha pelo menos o peso ou uma medida.'); return; }
+  state.user.measurements.push({date:d,weight:w||null,waist:c||null,chest:ch||null,arm:a||null,thigh:th||null,hip:h||null}); saveDB(); alert('Registro salvo!'); go('painel');
+}
 // ---------- Histórico ----------
 function viewHistorico(){
   const u=state.user;
-  return `<div class="card"><h3>Crônicas de batalha</h3>${u.workouts.slice().reverse().map(w=>`<div class="exRow"><span>${esc(w.routineName)} · ${w.date}</span><span>+${w.xp} XP</span></div>`).join('')||'<p class="muted">Nenhuma missão ainda.</p>'}</div>
-  <div class="card"><h3>Bosses derrotados</h3><div class="row">${u.bossDefeats.map(d=>{ const b=D.BOSSES.find(x=>x.id===d.bossId); return `<span style="font-size:28px;cursor:pointer" onclick="defeatModal('${d.bossId}',${d.chapter},'${d.date}')" title="${esc(b?b.name:'')}">🏆</span>`; }).join('')||'<p class="muted">Nenhum boss derrotado ainda.</p>'}</div></div>
-  <div class="card"><h3>Grandes feitos</h3><details><summary>Ver feitos (${u.medals.length})</summary>${u.medals.map(m=>`<div class="chip">${esc(m.id)}</div>`).join('')||'Nenhum feito ainda.'}</details></div>`;
+  const recLabel=(r)=>{ const parts=[]; if(r.weight) parts.push('Peso máx '+r.weight+' kg'); if(r.reps) parts.push(r.reps+' reps'); if(r.volume) parts.push('melhor série '+r.volume+' kg de volume'); if(r.duration) parts.push('Maior tempo: '+r.duration+'s'); if(r.distance) parts.push('Maior distância: '+r.distance+' km'); return parts.join(' · ')||'—'; };
+  return `<div class="card"><h3>Crônicas de batalha</h3>
+  <div class="card"><h3>Feitos e recordes pessoais</h3>${Object.entries(u.records||{}).map(([id,r])=>{ const e=exById(id); return `<div class="exRow"><span onclick="guideModal('${id}')" style="cursor:pointer"><b>${esc(e.name)}</b><br><span class="muted small">${recLabel(r)}</span></span></div>`; }).join('')||'<p class="muted">Nenhum recorde ainda.</p>'}</div>
+  <div class="card"><h3>Bosses derrotados</h3><div class="row">${u.bossDefeats.map(d=>{ const b=D.BOSSES.find(x=>x.id===d.bossId); return b?`<span style="position:relative"><img class="bossThumb defeated" src="assets/boss-${b.img}.webp" alt="${esc(b.name)}" title="${esc(b.name)} — cap. ${d.chapter}" onclick="defeatModal('${d.bossId}',${d.chapter},'${d.date}',${d.cycle||1})"><span class="pill" style="position:absolute;right:-4px;bottom:-4px">${d.chapter}</span></span>`:''; }).join('')||'<p class="muted">Nenhum boss derrotado ainda — vença o boss do capítulo para ele aparecer aqui.</p>'}</div></div>
+  <div class="card"><h3>Missões concluídas</h3>${u.workouts.slice().reverse().map(w=>`<details class="collapse"><summary>${esc(w.routineName)} · ${w.date} · +${w.xp} XP</summary><p class="small muted">${w.sets? w.sets.length+' exercícios':''} · ${fmtKg(w.volumeKg||0)}${w.cardioMin?` · ${w.cardioMin} min Cardio`:''}${w.cardioKm?` · ${w.cardioKm} km`:''}${w.prCount?` · ${w.prCount} recorde(s)`:''}</p>${(w.sets||[]).map(ex=>{ const e=exById(ex.id); return `<div class="exRow"><span>${esc(e?e.name:ex.id)}</span><span class="small">${ex.sets.map(s=>setLabel(s)).join(' · ')||'Nenhuma série marcada neste treino.'}</span></div>`; }).join('')}</details>`).join('')||'<p class="muted">Nenhuma batalha vencida ainda. Sua primeira missão concluída aparece aqui — junto com o XP que ela rendeu.</p>'}</div></div>`;
 }
-function defeatModal(bossId,chapter,date){ const b=D.BOSSES.find(x=>x.id===bossId); if(!b) return; showModal(`<h3>${esc(b.name)}</h3>${bossArt(b)}<p>Capítulo ${chapter} · Derrotado em ${date}</p><p>${esc(b.story)}</p><p class="muted">Loot: ${esc(b.loot)}</p><button onclick="closeModal()">Fechar</button>`); }
+function toggleShowcase(id){ const u=state.user; u.showcase=u.showcase||[]; const i=u.showcase.indexOf(id); if(i>=0) u.showcase.splice(i,1); else { if(u.showcase.length>=5){ alert('Vitrine cheia — no máximo 5 medalhas.'); return; } u.showcase.push(id); } saveDB(); alert(t('showcaseSaved')); go('avatar'); }
+function defeatModal(bossId,chapter,date,cycle){ const b=D.BOSSES.find(x=>x.id===bossId); if(!b) return; showModal(`<h3>${esc(b.name)}</h3><div class="bossArt tall">${bossImg(b)}</div><p>Capítulo ${chapter} · Ciclo ${cycle||1} · ${date}${b.pro?' · PRO':''}</p><p><i>${esc(b.epithet||'')}</i></p><p>${esc(b.story)}</p><p class="muted">♥ HP ${b.hp} · Boss derrotado</p><p class="muted">Loot: ${esc(b.loot)} · ${esc(b.lootBonus||'')}</p><button onclick="closeModal()">Fechar</button>`); }
 // ---------- Avatar ----------
 function viewAvatar(){
-  const u=state.user, av=u.avatar;
+  const u=state.user, av=avatarOf(u);
   const cls=D.CLASSES.find(c=>c.id===u.classId);
+  const hairIdx=D.HAIR_STYLES.findIndex(s=>s.id===av.hairStyle);
+  const skinIdx=D.SKINS.indexOf(av.skin);
+  const hairCIdx=D.HAIR_COLORS.indexOf(av.hairColor);
+  const eyeCIdx=D.EYE_COLORS.indexOf(av.eyeColor);
+  const outfitIdx=D.OUTFIT_COLORS.indexOf(av.outfitColor);
+  const step=(k,d)=>`stepAvatar('${k}',${d})`;
+  const feats=featProgress(u);
+  const earned=feats.filter(f=>f.earned).length;
   return `<div class="card"><label class="small muted">Nome do ${heroWord()}</label><input value="${esc(u.heroName)}" onchange="state.user.heroName=this.value||state.user.heroName;saveDB()">
-  <div style="text-align:center;margin:10px 0">${avatarCanvas('avMain',u)}<p class="muted small">${heroWord()} · ${esc(cls.name)}</p></div>
+  <p class="small muted">Nível ${u.level} · ${esc(cls.name)} · Compre, equipe e veja na hora. <span class="pill">🪙 ${u.coins} moedas</span></p>
+  <div class="avatarWrap" style="margin:10px 0">${avatarSVG(u,190)}<p class="muted small">${heroWord()} · ${esc(cls.name)} — ${esc(cls.title||'')}</p><p class="muted small">${esc(cls.description||'')}</p></div>
+  <div class="row"><button onclick="randomAvatar()">✦ Aleatório</button><span class="small muted">Cada flechinha muda e já salva.</span></div>
   <label class="small muted">Base</label><div class="row"><button onclick="setBase('feminina')">Feminina</button><button onclick="setBase('masculina')">Masculina</button></div>
-  <label class="small muted">Classe</label><select onchange="state.user.classId=this.value;saveDB();go('avatar')">${D.CLASSES.map(c=>`<option value="${c.id}" ${c.id===u.classId?'selected':''}>${c.name}</option>`).join('')}</select>
-  ${[['hair','Cabelo',D.HAIR_STYLES],['eye','Olhos',D.EYE_STYLES],['mouth','Boca',D.MOUTHS],['brows','Sobrancelhas',D.BROWS]].map(([k,l,arr])=>`<div class="row between"><span>${l}</span><span><button onclick="stepAvatar('${k}',-1)">‹</button> ${arr[av[k]%arr.length]} <button onclick="stepAvatar('${k}',1)">›</button></span></div>`).join('')}
-  ${[['hairColor','Cor do cabelo',50],['eyeColor','Cor dos olhos',50],['skin','Pele',12]].map(([k,l,n])=>`<div class="row between"><span>${l}</span><span><button onclick="stepAvatar('${k}',-1)">‹</button> ${av[k]%n+1} de ${n} <button onclick="stepAvatar('${k}',1)">›</button></span></div>`).join('')}
-  <p class="small muted">50 estilos de cabelo · 50 cores de cabelo · 50 cores de olhos · 12 tons de pele. O cabelo continua visível sob elmos/capuzes.</p></div>
-  <div class="card"><h3>Equipamento</h3>${D.SLOTS.map(s=>{ const eq=u.equipped[s]; return `<div class="exRow"><span><b>${D.SLOT_LABEL[s]}</b><br><span class="muted small">${eq?esc(eq.name):'vazio'}</span></span><button onclick="shopModal('${s}')">Ver itens</button></div>`; }).join('')}</div>`;
+  <label class="small muted">Classe</label><select onchange="changeClass(this.value)">${D.CLASSES.map(c=>`<option value="${c.id}" ${c.id===u.classId?'selected':''}>${c.name} — ${c.gear}</option>`).join('')}</select>
+  <p class="small muted">${esc(cls.name)} · ${esc(cls.title||'')} — ${esc(cls.description||'')}</p>
+  <p class="small muted">Quem usa roupão não veste armadura — e o contrário também. As peças continuam suas ao trocar de classe.</p>
+  <div class="row between"><span>Cabelo</span><span><button onclick="${step('hairStyle',-1)}">‹</button> ${hairIdx+1} de ${D.HAIR_STYLES.length} <button onclick="${step('hairStyle',1)}">›</button></span></div>
+  <div class="row between"><span>Cor do cabelo</span><span><button onclick="${step('hairColor',-1)}">‹</button> ${hairCIdx+1} de ${D.HAIR_COLORS.length} <button onclick="${step('hairColor',1)}">›</button></span></div>
+  <div class="row between"><span>Cor dos olhos</span><span><button onclick="${step('eyeColor',-1)}">‹</button> ${eyeCIdx+1} de ${D.EYE_COLORS.length} <button onclick="${step('eyeColor',1)}">›</button></span></div>
+  <div class="row between"><span>Pele</span><span><button onclick="${step('skin',-1)}">‹</button> ${skinIdx+1} de ${D.SKINS.length} <button onclick="${step('skin',1)}">›</button></span></div>
+  <div class="row between"><span>Cor da roupa base</span><span><button onclick="${step('outfitColor',-1)}">‹</button> ${outfitIdx+1} de ${D.OUTFIT_COLORS.length} <button onclick="${step('outfitColor',1)}">›</button></span></div>
+  ${[['eyeStyle','Olhos',D.EYE_STYLES],['browStyle','Sobrancelhas',D.BROW_STYLES],['mouthStyle','Boca',D.MOUTHS],['blushStyle','Bochechas',D.BLUSH_STYLES]].map(([k,l,arr])=>{ const idx=arr.findIndex(s=>s.id===av[k]); return `<div class="row between"><span>${l}</span><span><button onclick="${step(k,-1)}">‹</button> ${esc(arr[idx<0?0:idx].name)} <button onclick="${step(k,1)}">›</button></span></div>`; }).join('')}
+  <p class="small muted">55 estilos de cabelo · 40 cores de cabelo · 32 cores de olhos · 12 tons de pele. O cabelo continua visível sob elmos/capuzes.</p>
+  <button class="primary" style="width:100%" onclick="saveAppearance()">Salvar aparência</button></div>
+  <div class="card"><h3>Equipamento</h3>${D.SLOTS.map(s=>{ const eq=u.avatar[s]&&D.EQUIPMENT.find(e=>e.id===u.avatar[s]); const isDefault=!eq||eq.id===D.SLOT_DEFAULTS[s]; return `<div class="exRow"><span><b>${D.SLOT_LABEL[s]}</b><br><span class="muted small">${isDefault?'vazio':esc(eq.name)}</span></span><button onclick="shopModal('${s}')">Ver itens</button></div>`; }).join('')}</div>
+  <div class="card"><h3>🏆 Vitrine de medalhas</h3>
+  <div class="medalRow">${(u.showcase||[]).map(id=>`<span class="medalChip">🏅 ${esc(medalName(id))}</span>`).join('')||'<span class="muted small">Nenhuma medalha ainda — top 3 do mês ou um grande feito.</span>'}</div>
+  <p class="small muted">Escolher medalhas · ${(u.showcase||[]).length}/5</p>
+  <div>${u.medals.map(m=>`<button class="chip" onclick="toggleShowcase('${esc(m.id)}')">${(u.showcase||[]).includes(m.id)?'★':'☆'} ${esc(medalName(m.id))}</button>`).join('')||'<span class="muted small">Sem medalhas ainda.</span>'}</div>
+  <details class="collapse"><summary>🔥 Grandes feitos (${earned}/${feats.length})</summary>
+  ${feats.map(f=>`<div class="featRow ${f.earned?'earned':''}"><div class="row between"><span><b>${esc(f.name)}</b></span><span>${f.earned?'✓':f.progress+'/'+f.target+' '+(f.unit==='kg'?'kg':f.unit==='reps'?'reps':f.unit==='days'?'dias':f.unit==='bosses'?'bosses':f.unit==='records'?'recordes':'missões')}</span></div><div class="bar"><i style="width:${Math.round(f.progress/f.target*100)}%"></i></div></div>`).join('')}
+  </details></div>`;
 }
-function setBase(b){ state.user.base=b; if(state.user.heroName==='Heroína'||state.user.heroName==='Herói') state.user.heroName=b==='masculina'?'Herói':'Heroína'; saveDB(); go('avatar'); }
-function stepAvatar(k,d){ const max={hair:50,eye:6,mouth:5,brows:5,hairColor:50,eyeColor:50,skin:12}[k]; state.user.avatar[k]=((state.user.avatar[k]+d)%max+max)%max; saveDB(); go('avatar'); }
+function setBase(b){ const u=state.user; u.avatar.bodyType=b==='masculina'?'masculino':'feminino'; u.base=b; if(u.heroName==='Heroína'||u.heroName==='Herói') u.heroName=b==='masculina'?'Herói':'Heroína'; saveDB(); syncProfileToSupabase(); go('avatar'); }
+function changeClass(cid){ const u=state.user; u.classId=cid; u.avatar.classId=cid; u.avatar=AV.sanitizeEquipForClass(u.avatar); saveDB(); syncProfileToSupabase(); go('avatar'); }
+function stepAvatar(k,d){
+  const u=state.user, av=u.avatar;
+  const lists={hairStyle:D.HAIR_STYLES,hairColor:D.HAIR_COLORS,eyeColor:D.EYE_COLORS,skin:D.SKINS,outfitColor:D.OUTFIT_COLORS,eyeStyle:D.EYE_STYLES,browStyle:D.BROW_STYLES,mouthStyle:D.MOUTHS,blushStyle:D.BLUSH_STYLES};
+  const arr=lists[k]; if(!arr) return;
+  const cur=arr.findIndex(x=> (typeof x==='string'? x===av[k] : x.id===av[k]));
+  const idx=((cur<0?0:cur)+d)%arr.length; const next=arr[(idx+arr.length)%arr.length];
+  av[k]=typeof next==='string'?next:next.id;
+  saveDB(); syncProfileToSupabase(); go('avatar');
+}
+function itemsForSlotClass(slot,classId){ return D.EQUIPMENT.filter(e=>e.slot===slot && AV.itemUsableByClass(e,classId)); }
 function shopModal(slot){
   const u=state.user; const cls=D.CLASSES.find(c=>c.id===u.classId);
-  const items=D.EQUIPMENT.filter(e=>e.slot===slot && (e.cls==='all'||e.cls.split(',').includes(u.classId)));
-  showModal(`<h3>${D.SLOT_LABEL[slot]} — ${esc(cls.name)}</h3><p class="small muted">Só peças da sua classe / universais. ${items.length} itens.</p>
-  ${items.map(e=>`<div class="exRow"><span><b>${esc(e.name)}</b>${e.legendary?' 👑':''}<br><span class="muted small">${esc(e.desc)}${e.achievement?` · ${esc(e.achievement)}`:''}</span></span><span>${e.price?e.price+' 🪙':'Grátis'}<br><button onclick="buyEquip('${e.id}')">Comprar / Equipar</button></span></div>`).join('')}
+  const items=itemsForSlotClass(slot,u.classId);
+  const colors=[...new Set(items.map(e=>e.color).filter(c=>c&&c!=='transparent'))];
+  let filtered=items;
+  if(state.shopFilter==='legendary') filtered=filtered.filter(e=>e.legendary);
+  if(state.shopFilter==='premium') filtered=filtered.filter(e=>e.premium);
+  if(state.shopFilter==='free') filtered=filtered.filter(e=>e.price===0);
+  if(state.shopColor) filtered=filtered.filter(e=>e.color===state.shopColor);
+  if(state.shopType) filtered=filtered.filter(e=>(e.gear||'outros')===state.shopType);
+  if(state.shopLevel){ const [a,b]=state.shopLevel.split('-').map(Number); filtered=filtered.filter(e=>e.unlockLevel>=a&&e.unlockLevel<=b); }
+  showModal(`<h3>${D.SLOT_LABEL[slot]} — ${esc(cls.name)}</h3>
+  <p class="small muted">Só peças da classe ${esc(cls.name)} e universais · ${filtered.length} de ${items.length} itens${isPro()?' · Grátis no PRO':''}.</p>
+  <div class="row"><button onclick="state.shopFilter='all';shopModal('${slot}')">Todas</button><button onclick="state.shopFilter='free';shopModal('${slot}')">Grátis</button><button onclick="state.shopFilter='premium';shopModal('${slot}')">Premium</button><button onclick="state.shopFilter='legendary';shopModal('${slot}')">Lendárias</button></div>
+  <div class="row"><span class="small muted">Cor:</span><button onclick="state.shopColor=null;shopModal('${slot}')">Tudo</button>${colors.slice(0,8).map(c=>`<button onclick="state.shopColor='${c}';shopModal('${slot}')" style="background:${c};width:22px;height:22px;border-radius:50%;padding:0;border:2px solid ${state.shopColor===c?'var(--gold)':'var(--line)'}" title="${c}"></button>`).join('')}</div>
+  <div class="row"><span class="small muted">Tipo:</span><button onclick="state.shopType=null;shopModal('${slot}')">Tudo</button><button onclick="state.shopType='armor';shopModal('${slot}')">Armadura</button><button onclick="state.shopType='robe';shopModal('${slot}')">Roupão</button><button onclick="state.shopType='light';shopModal('${slot}')">Traje leve</button><button onclick="state.shopType='outros';shopModal('${slot}')">Outros</button></div>
+  <div class="row"><span class="small muted">Nível:</span><button onclick="state.shopLevel=null;shopModal('${slot}')">Tudo</button><button onclick="state.shopLevel='1-5';shopModal('${slot}')">Nv 1–5</button><button onclick="state.shopLevel='6-10';shopModal('${slot}')">Nv 6–10</button><button onclick="state.shopLevel='11-15';shopModal('${slot}')">Nv 11–15</button><button onclick="state.shopLevel='16-20';shopModal('${slot}')">Nv 16–20</button></div>
+  <div style="max-height:50vh;overflow:auto">${filtered.map(e=>`<div class="exRow" onclick="equipPreview('${slot}','${e.id}')" style="cursor:pointer"><span><b>${esc(e.name)}</b>${e.legendary?' 👑':''}${e.premium?' ✨':''}<br><span class="muted small">${esc(e.blurb)}${e.achievement?` · Conquista: ${esc((D.LEGENDARY_ACHIEVEMENTS.find(a=>a.id===e.achievement)||{}).name||e.achievement)}`:''} · Nv ${e.unlockLevel}</span></span><span>${e.price?e.price+' 🪙':'Grátis'}</span></div>`).join('')||'<p class="muted">Nenhuma peça com esses filtros.</p>'}</div>
+  <button onclick="closeModal()">Fechar</button>`);
+}
+function equipPreview(slot,id){
+  const u=state.user; const e=D.EQUIPMENT.find(x=>x.id===id); if(!e) return;
+  const preview=Object.assign({}, u.avatar); preview[slot]=id;
+  const featLocked=e.legendary==='feat' && !(u.achievements||[]).includes(e.achievement);
+  const ach=D.LEGENDARY_ACHIEVEMENTS.find(a=>a.id===e.achievement);
+  const equipped=u.avatar[slot]===id;
+  const owned=(u.avatar.owned||[]).includes(id);
+  showModal(`<h3>${esc(e.name)}</h3><div class="previewDrawer"><div>${AV.avatarSVG(Object.assign({},preview,{classId:u.classId}),u.level,150)}</div>
+  <div><p class="small muted">Prévia no avatar</p><p>${esc(e.blurb)}</p><p class="small muted">${esc(e.gear||'')} · Nv ${e.unlockLevel} · ${e.price?e.price+' 🪙':'Grátis'}${e.legendary?' · Lendária ('+(e.legendary==='feat'?'conquista':'moedas')+')':''}${e.premium?' · Premium':''}</p>
+  ${featLocked?`<p class="small muted">🔒 Conquista: ${esc(ach?ach.name:e.achievement)} — ${esc(ach?ach.desc:'')}</p>`:''}
+  ${u.level<e.unlockLevel?`<p class="small muted">Desbloqueia no nível ${e.unlockLevel} (você está no ${u.level}).</p>`:''}
+  ${owned?'<p class="small sage">Você já tem esta peça.</p>':''}${equipped?'<p class="small sage">Equipado agora no personagem.</p>':''}</div></div>
+  ${equipped?`<button class="primary" style="width:100%" onclick="unequip('${slot}');closeModal();go('avatar')">Desequipar</button>`
+  :`<button class="primary" style="width:100%" ${featLocked||u.level<e.unlockLevel?'disabled':''} onclick="buyEquip('${e.id}')">${e.price&&!isPro()&&!owned?'🪙 '+e.price+' · Comprar e equipar':isPro()&&e.price?'Equipar (Grátis no PRO)':'Equipar'}</button>`}
   <button onclick="closeModal()">Fechar</button>`);
 }
 function buyEquip(id){
   const e=D.EQUIPMENT.find(x=>x.id===id), u=state.user;
-  if(e.price>u.coins && !isPro()){ alert('Moedas insuficientes. No PRO de teste, peças compráveis são gratuitas enquanto o plano estiver ativo.'); return; }
-  if(e.price>0 && !isPro()) u.coins-=e.price;
-  u.equipped[e.slot]=e; saveDB(); closeModal(); go('avatar');
+  if(e.legendary==='feat' && !(u.achievements||[]).includes(e.achievement)){ alert('Essa peça lendária só libera com a conquista.'); return; }
+  if(u.level<e.unlockLevel){ alert('Requer nível '+e.unlockLevel+'.'); return; }
+  if(e.price>0 && !isPro() && !u.avatar.owned.includes(id)){
+    if(u.coins<e.price){ alert('Faltam '+(e.price-u.coins)+' moedas — conclua missões para ganhar.'); return; }
+    u.coins-=e.price; u.avatar.owned.push(id);
+  }
+  u.avatar[e.slot]=id; if(!u.avatar.owned.includes(id)) u.avatar.owned.push(id);
+  saveDB(); syncProfileToSupabase(); closeModal(); alert('Você comprou e equipou: '+e.name+'!'); go('avatar');
 }
 // ---------- Mochila ----------
 function viewBackpack(){
   const u=state.user;
-  return `<div class="card"><h3>🎒 Mochila</h3><div class="row"><button onclick="state.filter='Loot';go('backpack')">Loot</button><button onclick="state.filter='Equipamentos';go('backpack')">Equipamentos</button></div>
-  <div style="text-align:center">${avatarCanvas('avPack',u)}</div>
+  const sel=state.selectedEquip?D.EQUIPMENT.find(e=>e.id===state.selectedEquip):null;
+  const ready=u.loot.filter(l=>!l.used).length;
+  return `<div class="card"><h3>🎒 Mochila</h3><div class="row"><button class="${state.filter==='Loot'?'chip goldOn':''}" onclick="state.filter='Loot';state.selectedEquip=null;go('backpack')">Itens de loot (${ready})</button><button class="${state.filter==='Equipamentos'?'chip goldOn':''}" onclick="state.filter='Equipamentos';go('backpack')">Equipamentos (${(u.avatar.owned||[]).length})</button></div>
+  <div class="avatarWrap">${avatarSVG(u,150)}<p class="muted small">${esc(u.heroName)} · Nível ${u.level} · 🪙 ${u.coins} · ⭐ ${u.totalXp} XP</p></div>
   ${state.filter==='Loot'?`
-    ${u.loot.map((l,i)=>`<div class="exRow"><span><b>${esc(l.name)}</b><br><span class="muted small">${l.used?'Já usado':'Pronto para usar'}</span></span>${l.used?'':`<button onclick="useLoot(${i})">Usar</button>`}</div>`).join('')||'<p class="muted">Sem loot ainda. Derrote um boss para ganhar loot.</p>'}
-    ${D.LOOT.map(l=>`<div class="exRow"><span><b>${esc(l.name)}</b><br><span class="muted small">${esc(l.bonus)}</span></span></div>`).join('')}`:`
-    ${Object.entries(u.equipped).map(([s,e])=>`<div class="exRow"><span><b>${esc(e.name)}</b><br><span class="muted small">${D.SLOT_LABEL[s]}</span></span><button onclick="unequip('${s}')">Desequipar</button></div>`).join('')||'<p class="muted">Nenhum equipamento equipado.</p>'}
+    ${u.pendingXpBoost?`<p class="small gold">Equipado: Impulso ativo: próxima missão +${u.pendingXpBoost}% de XP</p>`:''}
+    <p class="small muted">${ready} prontos para usar · ${u.loot.filter(l=>l.used).length} já usados</p>
+    <div class="row"><button onclick="state.lootFilter='all';go('backpack')">Todos</button><button onclick="state.lootFilter='ready';go('backpack')">Prontos para usar</button><button onclick="state.lootFilter='used';go('backpack')">Já usados</button></div>
+    ${u.loot.filter(l=>!state.lootFilter||state.lootFilter==='all'||(state.lootFilter==='ready'?!l.used:l.used)).map((l,i)=>`<div class="exRow"><span><b>${esc(l.name)}</b><br><span class="muted small">Capítulo ${l.chapter||''} · ${esc(l.rarity||'')} · Bônus: ${esc(l.bonus||'')}</span></span>${l.used?'<span class="pill">Usado</span>':`<button onclick="useLoot(${u.loot.indexOf(l)})">Usar</button>`}</div>`).join('')||'<p class="muted">Sua mochila está vazia. Complete missões e feitos do capítulo — os itens caem aqui, prontos para usar.</p>'}
+    <p class="small muted">Toque em Usar: XP, moedas, impulso ou dano extra no boss.</p>`:`
+    ${sel?`<div class="card"><div class="previewDrawer"><div>${AV.avatarSVG(Object.assign({},u.avatar,{[sel.slot]:sel.id,classId:u.classId}),u.level,120)}</div><div><b>${esc(sel.name)}</b><p class="small muted">${esc(sel.blurb)}</p></div></div>
+    <button class="primary" style="width:100%" onclick="equipFromBackpack('${sel.id}')">Equipar</button>
+    <button onclick="state.selectedEquip=null;go('backpack')">Fechar prévia</button></div>`:''}
+    <p class="small muted">Toque numa peça para equipar ou comprar — muda no avatar na hora.${isPro()?' Seu plano PRO libera todas as peças: equipe qualquer uma sem gastar moedas, enquanto o plano estiver ativo.':''}</p>
+    ${D.SLOTS.map(s=>{ const items=itemsForSlotClass(s,u.classId); const eq=u.avatar[s];
+      return `<h4>${D.SLOT_LABEL[s]} — Equipado: ${eq&&D.EQUIPMENT.find(e=>e.id===eq)?esc(D.EQUIPMENT.find(e=>e.id===eq).name):'vazio'}</h4>
+      <div class="carousel">${items.slice(0,24).map(e=>`<div class="missionCard" onclick="state.selectedEquip='${e.id}';go('backpack')" style="cursor:pointer"><b>${esc(e.name)}</b>${e.legendary?' 👑':''}${e.premium?' ✨':''}<br><span class="small muted">${e.price?e.price+' 🪙':'Grátis'}${u.avatar[s]===e.id?' · Equipado':''}${(u.avatar.owned||[]).includes(e.id)?' · Seu':''}</span></div>`).join('')}</div>`; }).join('')}
     <button onclick="go('avatar')">Ver guarda-roupa</button>`}
   </div>`;
 }
-function useLoot(i){ const u=state.user, l=u.loot[i]; if(!l||l.used) return; l.used=true; if(l.name.includes('XP')) u.totalXp+=30; else u.coins+=75; saveDB(); alert('Loot usado: '+l.name); go('backpack'); }
-function unequip(s){ delete state.user.equipped[s]; saveDB(); go('backpack'); }
+function equipFromBackpack(id){ const e=D.EQUIPMENT.find(x=>x.id===id); if(!e) return; const u=state.user;
+  if(e.legendary==='feat' && !(u.achievements||[]).includes(e.achievement)){ alert('Essa peça lendária só libera com a conquista.'); return; }
+  if(u.level<e.unlockLevel){ alert('Requer nível '+e.unlockLevel+'.'); return; }
+  if(e.price>0 && !isPro() && !(u.avatar.owned||[]).includes(id)){ if(u.coins<e.price){ alert('Moedas insuficientes.'); return; } u.coins-=e.price; u.avatar.owned.push(id); }
+  state.user.avatar[e.slot]=id; if(!state.user.avatar.owned.includes(id)) state.user.avatar.owned.push(id);
+  saveDB(); syncProfileToSupabase(); state.selectedEquip=null; go('backpack');
+}
+function useLoot(i){ const u=state.user, l=u.loot[i]; if(!l||l.used) return; l.used=true; l.usedMonth=new Date().toISOString().slice(0,7);
+  if(l.kind==='xp_flat'){ u.totalXp+=l.value||0; alert('+'+(l.value||0)+' XP aplicado!'); }
+  else if(l.kind==='coins_flat'){ u.coins+=l.value||0; alert('+'+(l.value||0)+' moedas aplicadas!'); }
+  else if(l.kind==='combo'){ u.totalXp+=l.value||0; u.coins+=l.value2||0; alert('+'+(l.value||0)+' XP e +'+(l.value2||0)+' moedas aplicados!'); }
+  else if(l.kind==='xp_boost_next'){ u.pendingXpBoost=l.value||0; alert('Impulso armado: próxima missão +'+(l.value||0)+'% de XP!'); }
+  else if(l.kind==='boss_damage'){ const b=currentBoss(); u.bossHp=Math.max(0,u.bossHp-(l.value||0)); if(u.bossHp===0){ defeatBoss(u,b); alert((l.value||0)+' de dano aplicados no boss desta semana! A '+b.name+' caiu nesta semana!'); } else alert((l.value||0)+' de dano aplicados no boss desta semana!'); }
+  const lv=levelFromXp(u.totalXp); u.level=lv.level;
+  saveDB(); syncProfileToSupabase(); go('backpack');
+}
+function unequip(s){ state.user.avatar[s]=D.SLOT_DEFAULTS[s]; saveDB(); syncProfileToSupabase(); go('backpack'); }
 // ---------- Configurações / IA ----------
 function viewSettings(){
   const u=state.user;
   return `<div class="card"><h3>Configurações</h3>
+  <p class="small muted">Plano atual: <b>${isPro()?'FitRPG PRO':'Gratuito'}</b> · <button onclick="state.panelView='pro';go('painel')">Ver planos PRO</button></p>
+  <div class="card"><h3>Contas de teste</h3>
+  <p class="small muted">Duas contas liberadas para testar tudo: Mah e Ramiro Jr. O progresso fica salvo separado, e os dois se enxergam na Social: treino conjunto, PvP e rankings com os números reais de cada um.</p>
+  ${D.TEST_ACCOUNTS.map(a=>{ const acc=db.users[a.email]; return `<div class="exRow"><span><b>${esc(a.heroName)}</b> · ${esc(a.code)}<br><span class="muted small">Nível ${acc?acc.level:1} · ${acc?acc.totalXp:0} XP · ${acc?acc.coins:0} 🪙 · PRO</span></span>${a.email===u.email?'<span class="pill sage">Ativa agora</span>':`<button onclick="switchTestAccount('${a.email}')">Entrar nesta conta</button>`}</span></div>`; }).join('')}</div>
+  <div class="card"><h3>Conta e sincronização</h3>
+  <p class="small"><span style="color:var(--sage)">●</span> Perfil salvo ${MODE==='supabase'?'no Supabase (compartilhado)':'neste aparelho (modo local)'}</p>
+  <p class="small muted">Progresso, avatar e treinos salvos na sua conta — continuam em qualquer dispositivo.</p>
+  <p class="small muted">O login com Google, Facebook e Apple chega com o lançamento nas lojas (App Store e Google Play). Até lá, tudo fica salvo na sua conta.</p></div>
   <label class="small muted">Idioma</label><select onchange="state.user.lang=this.value;saveDB();go('settings')">${D.LANGS.map(l=>`<option ${l===u.lang?'selected':''}>${l}</option>`).join('')}</select>
-  <label class="small muted">Unidades</label><select onchange="state.user.units=this.value;saveDB()"><option value="metric">kg / cm</option><option value="imperial">lb / in</option></select>
-  <label class="small muted">Tema</label><select onchange="state.user.theme=this.value;document.documentElement.dataset.theme=this.value;saveDB()"><option value="dark">Escuro</option><option value="light">Claro</option></select>
+  <label class="small muted">Unidades</label><select onchange="state.user.units=this.value;saveDB()"><option value="metric" ${u.units==='metric'?'selected':''}>Métrico (kg · cm)</option><option value="imperial" ${u.units==='imperial'?'selected':''}>Imperial (lb · pol)</option></select>
+  <p class="small muted">Pesos e medidas são convertidos automaticamente em toda a interface.</p>
+  <label class="small muted">Tema</label><select onchange="state.user.theme=this.value;applyTheme();saveDB()"><option value="dark" ${u.theme==='dark'?'selected':''}>Escuro</option><option value="light" ${u.theme==='light'?'selected':''}>Claro</option><option value="system" ${u.theme==='system'?'selected':''}>Sistema</option></select>
+  <label class="small muted">Descanso padrão entre séries (segundos)</label><input type="number" min="10" max="3600" value="${u.restSeconds||90}" onchange="state.user.restSeconds=Math.max(10,Math.min(3600,parseInt(this.value)||90));saveDB()">
   <p class="small muted">Conta: ${esc(u.email)} · ${heroWord()} ${esc(u.heroName)} · Código ${esc(u.code)}</p>
   <div class="row"><button onclick="exportBackup()">Exportar backup (JSON)</button><button onclick="logout()">Sair / trocar de conta</button></div>
   <p class="small muted">Backup: exporte o JSON e guarde. Se desinstalar/apagar os dados sem backup, tudo se perde.</p></div>
-  <div class="card"><h3>Lançamento nas lojas</h3><p class="small muted">Pronto no app: treinos, avatar, bosses, social, PRO de teste.<br>Falta fora do app: contas de desenvolvedor, app nativo, login Apple, pagamentos reais das lojas, treinador de IA real (serviço pago), sincronização de saúde nativa.</p></div>`;
+  <div class="card"><h3>Lançamento nas lojas</h3>
+  <p class="small"><b>Pronto no app</b></p>
+  <p class="small muted">✓ Treinos, XP, níveis, avatar, bosses semanais, rankings e medalhas funcionando com os seus dados reais.<br>✓ 10 idiomas, temas claro e escuro, unidades métricas e imperiais.<br>✓ Preços do PRO definidos: Mensal R$ 12,90 · Anual R$ 99,90 · Vitalício R$ 429,90.</p>
+  <p class="small"><b>Falta fora do app</b></p>
+  <p class="small muted">Contas de desenvolvedora Apple Developer e Google Play no CPF; login real Google/Facebook/Apple; pagamentos reais pelas lojas — hoje simulação sem cobrança; servidor multi-jogadora + sync Apple Health / Health Connect no app publicado.</p></div>`;
 }
 function exportBackup(){
   const blob=new Blob([JSON.stringify({user:state.user,db:MODE==='local'?db:undefined},null,2)],{type:'application/json'});
@@ -371,21 +909,365 @@ function exportBackup(){
 }
 function aiTrainer(){
   showModal(`<h3>🤖 Treinador IA — versão de teste</h3><p class="small muted">Nesta versão gratuita, o treino é gerado por regras locais (sem API paga). O serviço de IA real é um plug-in posterior.</p>
-  <label class="small muted">Foco muscular</label><select id="aiFocus"><option>Peito</option><option>Costas</option><option>Pernas</option><option>Ombros</option><option>Corpo todo</option></select>
-  <label class="small muted">Tempo por sessão (min)</label><input id="aiTime" type="number" value="45">
-  <label class="small muted">Dias por semana</label><input id="aiDays" type="number" value="3">
-  <label class="small muted">Limitação / dor</label><input id="aiLimit" placeholder="Ex.: ombro — ou deixe vazio">
-  <button class="primary" onclick="generatePlan()">Gerar plano em segundo plano</button>`);
+  <p><b>1 · Objetivo e foco</b></p>
+  <label class="small muted">Seu objetivo</label><input id="aiGoal" placeholder="Ex.: ganhar massa muscular / perder gordura / força">
+  <p class="small muted">Grupos musculares para priorizar (até 3)</p>
+  <div class="row" id="aiMuscles">${['Peito','Costas','Pernas','Ombros','Bíceps','Tríceps','Abdômen','Glúteos'].map(m=>`<button class="chip" onclick="toggleAiMuscle(this,'${m}')">${m}</button>`).join('')}</div>
+  <p><b>2 · Sua rotina</b></p>
+  <p class="small muted">Dias por semana</p>
+  <div class="row" id="aiDaysRow">${[2,3,4,5,6].map(d=>`<button class="chip ${d===3?'on':''}" onclick="setAiDays(this,${d})">${d}</button>`).join('')}</div>
+  <p class="small muted">Tempo por treino</p>
+  <div class="row" id="aiTimeRow">${[30,45,60,75,90].map(t=>`<button class="chip ${t===45?'on':''}" onclick="setAiTime(this,${t})">${t} min</button>`).join('')}</div>
+  <p class="small muted">Divisão dos treinos</p>
+  <div class="row" id="aiSplitRow">${['A IA escolhe a melhor','Corpo todo','Superior e inferior','Push · Pull · Pernas','Um grupo por dia'].map((s,i)=>`<button class="chip ${i===0?'on':''}" onclick="setAiChip(this,'aiSplitRow','${s}')">${s}</button>`).join('')}</div>
+  <p><b>3 · Equipamentos e experiência</b></p>
+  <p class="small muted">Equipamentos</p>
+  <div class="row" id="aiEquipRow">${['Academia completa','Halteres em casa','Só peso do corpo','Máquinas e cabos'].map((s,i)=>`<button class="chip ${i===0?'on':''}" onclick="setAiChip(this,'aiEquipRow','${s}')">${s}</button>`).join('')}</div>
+  <p class="small muted">Sua experiência</p>
+  <div class="row" id="aiExpRow">${['Iniciante','Intermediário','Avançado'].map((s,i)=>`<button class="chip ${i===1?'on':''}" onclick="setAiChip(this,'aiExpRow','${s}')">${s}</button>`).join('')}</div>
+  <p><b>4 · Cuidados e cardio</b></p>
+  <label class="small muted">Dores, lesões ou exercícios que você evita</label><input id="aiLimit" placeholder="Ex.: joelho sensível; evito agachamento livre">
+  <p class="small muted">Cardio</p>
+  <div class="row" id="aiCardioRow">${['Sem cardio','Leve no fim do treino','HIIT curto no fim'].map((s,i)=>`<button class="chip ${i===0?'on':''}" onclick="setAiChip(this,'aiCardioRow','${s}')">${s}</button>`).join('')}</div>
+  <button class="primary" id="aiGenBtn" onclick="generatePlan()">Gerar meu plano</button>
+  <p class="small muted">Seu plano está sendo criado em segundo plano. Pode fechar o app: o plano continua e fica salvo aqui.</p>`);
+  state.aiSel={muscles:[],days:3,time:45,split:'A IA escolhe a melhor',equip:'Academia completa',exp:'Intermediário',cardio:'Sem cardio'};
 }
 function generatePlan(){
-  const focus=$('#aiFocus').value, days=parseInt($('#aiDays').value||'3',10), limit=$('#aiLimit').value;
-  const pool=D.EXERCISES.filter(e=>focus==='Corpo todo'?true:e.muscle===focus).filter(e=>!limit||!e.name.toLowerCase().includes('ombro'));
-  const plan=Array.from({length:days},(_,d)=>({day:d+1,exercises:pool.slice(d*4,d*4+4).map(e=>e.name)}));
-  state.user.aiPlan=plan; saveDB(); closeModal();
-  showModal(`<h3>${t('planReady')}</h3>${plan.map(p=>`<p><b>Dia ${p.day}</b>: ${p.exercises.join(' · ')}</p>`).join('')}<button class="primary" onclick="closeModal()">OK</button>`);
+  const goal=(($('#aiGoal')||{}).value||'').trim();
+  if(!goal){ alert('Digite seu objetivo primeiro.'); return; }
+  const s=state.aiSel||{muscles:[],days:3,time:45,split:'A IA escolhe a melhor',equip:'Academia completa',exp:'Intermediário',cardio:'Sem cardio'};
+  const limit=(($('#aiLimit')||{}).value||'').toLowerCase();
+  const btn=$('#aiGenBtn'); if(btn){ btn.disabled=true; btn.textContent='Seu plano está sendo criado…'; }
+  setTimeout(()=>{
+    const focusMuscles=s.muscles.length?s.muscles:['Peito','Costas','Pernas','Ombros','Bíceps','Tríceps','Abdômen','Glúteos'];
+    const pool=D.EXERCISES.filter(e=>focusMuscles.includes(e.muscle)).filter(e=>!limit||!e.name.toLowerCase().includes(limit.split(' ')[0]));
+    const perDay=Math.max(3,Math.round(s.time/12));
+    const splits={'Corpo todo':focusMuscles,'Superior e inferior':null,'Push · Pull · Pernas':null,'Um grupo por dia':null};
+    const plan=Array.from({length:s.days},(_,d)=>{
+      let dayPool=pool;
+      if(s.split==='Um grupo por dia'){ const m=focusMuscles[d%focusMuscles.length]; dayPool=pool.filter(e=>e.muscle===m); }
+      if(s.split==='Push · Pull · Pernas'){ const pats=[['push'],['pull'],['squat','hinge','lunge','legmachine','glutes']][d%3]; dayPool=pool.filter(e=>pats.includes(e.pattern)); }
+      if(s.split==='Superior e inferior'){ const up=['Peito','Costas','Ombros','Bíceps','Tríceps']; dayPool=pool.filter(e=>d%2===0?up.includes(e.muscle):!up.includes(e.muscle)); }
+      const picked=dayPool.slice(0,perDay).length?dayPool.slice(0,perDay):pool.slice(0,perDay);
+      return {day:d+1,title:(s.split==='Um grupo por dia'?focusMuscles[d%focusMuscles.length]:s.split==='Push · Pull · Pernas'?['Push','Pull','Pernas'][d%3]:s.split==='Superior e inferior'?(d%2===0?'Superior':'Inferior'):'Treino '+(d+1)),exercises:picked.map(e=>e.name),exerciseIds:picked.map(e=>e.id)};
+    });
+    if(s.cardio!=='Sem cardio') plan.forEach(p=>{ p.exercises.push('Esteira — caminhada'); p.exerciseIds.push('esteira'); });
+    state.user.aiPlan=plan; saveDB(); closeModal();
+    showModal(`<h3>${t('planReady')}</h3><p class="muted small">${esc(goal)} · ${s.days} dias/semana · ${s.time} min · ${esc(s.split)} · ${esc(s.equip)} · ${esc(s.exp)}</p>
+    ${plan.map(p=>`<div class="card"><b>Dia ${p.day} — ${esc(p.title)}</b><p class="small">${p.exercises.join(' · ')}</p><button onclick="saveAiDayAsRoutine(${p.day})">Salvar dia como rotina</button></div>`).join('')}
+    <button class="primary" onclick="closeModal()">OK</button>`);
+  },1500);
 }
-// ---------- Modal ----------
-function showModal(html){ $('#modalRoot').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`; }
-function closeModal(){ clearInterval(state.restTimer); $('#modalRoot').innerHTML=''; }
+function chapterLootItems(chapter,bossDropId){
+  const comum=D.LOOT.find(l=>l.id===D.LOOT_COMUM[chapter % D.LOOT_COMUM.length]);
+  const raro=D.LOOT.find(l=>l.id===D.LOOT_RARO[(chapter*2+1) % D.LOOT_RARO.length]);
+  const finale=D.LOOT.find(l=>l.id===bossDropId)||D.LOOT.find(l=>l.id===D.LOOT_EPICO[chapter % D.LOOT_EPICO.length]);
+  return [{item:comum,slot:'first'},{item:raro,slot:'days'},{item:finale,slot:'boss'}];
+}
+function editRoutine(i){ const r=state.user.routines[i]; state.editingRoutine={name:r.name,exercises:r.exercises.map(e=>({...e}))}; state.editingRoutineIdx=i; routineEditorModal(i); }
+function routineEditorModal(idx){
+  const ed=state.editingRoutine;
+  showModal(`<h3>${idx>=0?'Editar build':'Nova build'}</h3>
+  <label class="small muted">Nome da build</label><input id="edName" value="${esc(ed.name)}" placeholder="Ex.: Treino A — Peito e tríceps">
+  <div id="edList">${ed.exercises.map((e,i)=>{ const ex=exById(e.id); return `<div class="exRow"><span><b>${esc(ex.name)}</b><br><span class="muted small">${e.sets||3} séries · ${e.reps||10} reps · ${e.weight||0} kg</span></span><button onclick="removeEdExercise(${i})">Remover</button></div>`; }).join('')||'<p class="muted small">Adicione pelo menos um exercício.</p>'}</div>
+  <input id="edSearch" placeholder="Buscar exercício para adicionar…" oninput="edSearchEx(this.value)"><div id="edSearchRes"></div>
+  <p class="small muted">Não achou o exercício? <button onclick="closeModal();createCustomExercise()">Criar um novo</button></p>
+  <div class="row"><button class="primary" onclick="saveRoutine(${idx})">Forjar build</button><button onclick="closeModal()">Cancelar</button>${idx>=0?`<button onclick="deleteRoutine(${idx})">Excluir rotina</button>`:''}</div>`);
+}
+function edSearchEx(q){
+  const el=$('#edSearchRes'); if(!el) return;
+  const list=D.EXERCISES.filter(e=>e.name.toLowerCase().includes(q.toLowerCase())).slice(0,10);
+  el.innerHTML=list.map(e=>`<div class="exRow"><span>${esc(e.name)}</span><button onclick="addEdExercise('${e.id}')">Adicionar</button></div>`).join('');
+}
+function addEdExercise(id){ state.editingRoutine.exercises.push({id:id,sets:3,reps:10,weight:20}); routineEditorModal(state.editingRoutineIdx??-1); }
+function removeEdExercise(i){ state.editingRoutine.exercises.splice(i,1); routineEditorModal(state.editingRoutineIdx??-1); }
+function saveRoutine(idx){
+  const name=($('#edName')?$('#edName').value:'').trim();
+  if(!name){ alert('Dê um nome para a rotina.'); return; }
+  if(!state.editingRoutine.exercises.length){ alert('Adicione pelo menos um exercício.'); return; }
+  const r={name:name,exercises:state.editingRoutine.exercises};
+  if(idx>=0) state.user.routines[idx]=r; else state.user.routines.push(r);
+  saveDB(); closeModal(); go('treino');
+}
+function deleteRoutine(idx){
+  showModal(`<h3>Excluir esta rotina?</h3><div class="row"><button class="primary" onclick="state.user.routines.splice(${idx},1);saveDB();closeModal();go('treino')">Sim, excluir</button><button onclick="closeModal()">Voltar</button></div>`);
+}
+function removeSet(ei){ const ex=state.mission.exercises[ei]; ex.sets.pop(); go('treino'); }
+function discardMission(){
+  showModal(`<h3>Descartar sem XP?</h3><div class="row"><button class="primary" onclick="state.mission=null;closeModal();go('treino')">Sim, descartar</button><button onclick="closeModal()">Voltar</button></div>`);
+}
+function startRest(sec){ state.restLeft=sec; state.restDone=false; const el=$('#restClock'); if(el) el.textContent=fmtRest(sec); const ring=$('#restRing'); if(ring) ring.classList.remove('done'); startRestTimer(); }
+function startRestTimer(){
+  clearInterval(state.restTimer);
+  state.restTimer=setInterval(()=>{ if(state.restPaused||state.restDone) return; state.restLeft--; const el=$('#restClock'); if(el) el.textContent=fmtRest(Math.max(0,state.restLeft));
+    if(state.restLeft<=0){ state.restDone=true; clearInterval(state.restTimer);
+      if(navigator.vibrate) navigator.vibrate([220,90,220]);
+      try{ if(Notification && Notification.permission==='granted') new Notification('Descanso acabou!',{body:'Hora da próxima série.',tag:'fitrpg-rest-timer'}); }catch(e){}
+      const ring=$('#restRing'); if(ring){ ring.classList.add('done'); ring.innerHTML='<span>Vai!</span>'; }
+      const hint=$('#restHint'); if(hint) hint.textContent='Descanso acabou! Hora da próxima série.';
+      const pres=$('#restPresets'); if(pres) pres.innerHTML='<button class="primary" onclick="closeModal()">Vai!</button>';
+    } },1000);
+}
+function saveRestDefault(){ const v=parseInt(($('#restCustom')||{}).value||'',10); if(!v||v<10||v>3600){ alert('Escolha entre 10 e 3600 segundos.'); return; } state.user.restSeconds=v; saveDB(); alert('Padrão salvo: '+fmtRest(v)+'.'); openRest(); }
+function manualFriendsOf(){ return (db.manualFriends && db.manualFriends[state.user.email]) || []; }
+function findUserByKey(key){ return db.users[key] || manualFriendsOf().find(f=>f.email===key) || null; }
+function friendStats(u){
+  if(u.manual) return {level:u.level||1,totalXp:u.totalXp||0,streak:u.streak||0,weekWorkouts:u.weekWorkouts||0,weekVolume:u.weekVolume||0,monthXp:u.monthXp||0,monthBossDamage:u.monthBossDamage||0,monthWorkouts:u.monthWorkouts||0,bossDefeats:0,workouts:u.weekWorkouts||0,volume:u.weekVolume||0};
+  const ym=new Date().toISOString().slice(0,7);
+  const wk=weekStartOf(new Date().toISOString().slice(0,10));
+  const weekW=(u.workouts||[]).filter(w=>w.date>=wk);
+  const mf=monthFigures(u,ym);
+  return {level:u.level,totalXp:u.totalXp,streak:u.streak||0,weekWorkouts:weekW.length,weekVolume:weekW.reduce((a,w)=>a+(w.volumeKg||0),0),monthXp:mf.xp,monthBossDamage:mf.bossDamage,monthWorkouts:mf.workouts,bossDefeats:(u.bossDefeats||[]).length,workouts:(u.workouts||[]).length,volume:(u.workouts||[]).reduce((a,w)=>a+(w.volumeKg||0),0)};
+}
+function rankingEntries(scope){
+  const ym=new Date().toISOString().slice(0,7);
+  const pool=scope==='geral'?[...allUsers(),...manualFriendsOf()]:[state.user,...friends()];
+  const entries=pool.map(u=>{
+    if(u.manual) return {email:u.email,heroName:u.heroName,classId:u.classId,isMe:false,level:u.level||1,xp:u.monthXp||0,bossDamage:u.monthBossDamage||0,workouts:u.monthWorkouts||0,user:u};
+    const f=monthFigures(u,ym);
+    return {email:u.email,heroName:u.heroName,classId:u.classId,isMe:u.email===state.user.email,level:u.level,xp:f.xp,bossDamage:f.bossDamage,workouts:f.workouts,user:u};
+  });
+  return scoreRanking(entries);
+}
+function showFriendForm(key){
+  const f=key?manualFriendsOf().find(x=>x.email===key):null;
+  const box=$('#friendFormBox'); if(!box) return;
+  box.innerHTML=`<div class="card" style="border-color:var(--gold)"><h3>${f?'Editar amigo':'Adicionar amigo'}</h3>
+  <p class="small muted">Peça ao seu amigo o código e os números da tela Social do app dele, e cadastre aqui.</p>
+  <label class="small muted">Nome do amigo</label><input id="ffName" value="${esc(f?f.heroName:'')}">
+  <label class="small muted">Código de heroína</label><input id="ffCode" value="${esc(f?f.code:'')}" placeholder="FRPG-XXXXXX" style="text-transform:uppercase">
+  <label class="small muted">Classe do amigo</label><select id="ffClass">${D.CLASSES.map(c=>`<option value="${c.id}" ${f&&f.classId===c.id?'selected':''}>${c.name}</option>`).join('')}</select>
+  <div class="grid2">
+    <div><label class="small muted">Nível</label><input id="ffLevel" type="number" value="${f?f.level:1}"></div>
+    <div><label class="small muted">XP total</label><input id="ffXp" type="number" value="${f?f.totalXp:0}"></div>
+    <div><label class="small muted">Ofensiva (dias)</label><input id="ffStreak" type="number" value="${f?f.streak:0}"></div>
+    <div><label class="small muted">Missões na semana</label><input id="ffWeekW" type="number" value="${f?f.weekWorkouts:0}"></div>
+    <div><label class="small muted">Volume na semana (kg)</label><input id="ffWeekV" type="number" value="${f?f.weekVolume:0}"></div>
+  </div>
+  <p class="small"><b>Ranking mensal — números deste mês</b></p>
+  <div class="grid2">
+    <div><label class="small muted">XP no mês</label><input id="ffMXp" type="number" value="${f?f.monthXp:0}"></div>
+    <div><label class="small muted">Dano nos bosses</label><input id="ffMDmg" type="number" value="${f?f.monthBossDamage:0}"></div>
+    <div><label class="small muted">Treinos no mês</label><input id="ffMW" type="number" value="${f?f.monthWorkouts:0}"></div>
+  </div>
+  <div class="row"><button class="primary" onclick="saveFriend('${f?esc(f.email):''}')">${f?'Salvar alterações':'Adicionar amigo'}</button><button onclick="go('social')">Cancelar</button></div></div>`;
+}
+function saveFriend(key){
+  const name=($('#ffName').value||'').trim(), code=($('#ffCode').value||'').trim().toUpperCase();
+  if(!name){ alert('Dê um nome ao amigo.'); return; }
+  if(!code){ alert('Digite o código de heroína do amigo (ex.: FRPG-XXXXXX).'); return; }
+  const num=id=>parseFloat(($(id).value||'0'))||0;
+  const rec={manual:true,email:'manual:'+code,heroName:name,code:code,classId:$('#ffClass').value,level:num('#ffLevel'),totalXp:num('#ffXp'),streak:num('#ffStreak'),weekWorkouts:num('#ffWeekW'),weekVolume:num('#ffWeekV'),monthXp:num('#ffMXp'),monthBossDamage:num('#ffMDmg'),monthWorkouts:num('#ffMW')};
+  if(!db.manualFriends) db.manualFriends={};
+  const list=db.manualFriends[state.user.email]=db.manualFriends[state.user.email]||[];
+  if(key){ const i=list.findIndex(x=>x.email===key); if(i>=0) list[i]=rec; alert('Números do amigo atualizados!'); }
+  else { if(list.some(x=>x.email===rec.email)){ alert('Esse amigo já está na guilda.'); return; } list.push(rec); alert('Amigo adicionado à guilda!'); }
+  saveDB(); go('social');
+}
+function removeFriend(key){
+  showModal(`<h3>Remover este amigo?</h3><div class="row"><button class="primary" onclick="db.manualFriends['${esc(state.user.email)}']=(db.manualFriends['${esc(state.user.email)}']||[]).filter(x=>x.email!=='${esc(key)}');saveDB();closeModal();go('social')">Sim, excluir</button><button onclick="closeModal()">Voltar</button></div>`);
+}
+function logJointSetForm(jid,eid){
+  const j=db.joint.find(x=>x.id===jid); if(!j) return;
+  const reps=parseInt(($('#jr-'+eid+'-reps')||{}).value||'10',10);
+  const kg=parseFloat(($('#jr-'+eid+'-kg')||{}).value||'0');
+  (j.sets[state.user.email]=j.sets[state.user.email]||[]).push({exercise:eid,reps:reps,weight:kg}); saveDB();
+  if(MODE==='supabase' && j.supabaseId && state.user.supabaseId) supabaseInsert('joint_sets',{joint_id:j.supabaseId,user_id:state.user.supabaseId,exercise_id:eid,reps:reps});
+  openJoint(jid);
+}
+function finishJoint(id){ const j=db.joint.find(x=>x.id===id); if(!j) return; j.done=true; saveDB(); closeModal(); alert('Treino conjunto concluído!'); go('social'); }
+function removeJoint(id){
+  showModal(`<h3>Remover este treino conjunto?</h3><div class="row"><button class="primary" onclick="db.joint=db.joint.filter(x=>x.id!=='${id}');saveDB();closeModal();go('social')">Sim, remover</button><button onclick="closeModal()">Voltar</button></div>`);
+}
+function panelCalendar(){
+  const u=state.user;
+  const base=state.panelMonth?new Date(state.panelMonth+'-01T00:00:00'):new Date();
+  const y=base.getFullYear(), mo=base.getMonth();
+  const ym=`${y}-${String(mo+1).padStart(2,'0')}`;
+  const first=new Date(y,mo,1); const daysInMonth=new Date(y,mo+1,0).getDate();
+  const startDow=(first.getDay()+6)%7;
+  const sel=state.panelDay||new Date().toISOString().slice(0,10);
+  const byDay={}; u.workouts.forEach(w=>{ byDay[w.date]=(byDay[w.date]||0)+1; });
+  const monthCount=u.workouts.filter(w=>w.date.slice(0,7)===ym).length;
+  const monthName=new Date(y,mo,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  let cal=['seg','ter','qua','qui','sex','sáb','dom'].map(d=>`<span class="dayHead">${d}</span>`).join('');
+  for(let i=0;i<startDow;i++) cal+='<span></span>';
+  for(let d=1;d<=daysInMonth;d++){ const ds=`${ym}-${String(d).padStart(2,'0')}`; const n=byDay[ds]||0;
+    cal+=`<span class="day ${n?'done':''} ${ds===new Date().toISOString().slice(0,10)?'today':''} ${ds===sel?'sel':''}" onclick="state.panelDay='${ds}';go('painel')">${d}${n>1?' ×'+n:''}</span>`; }
+  const selWorkouts=u.workouts.filter(w=>w.date===sel);
+  return `<div class="card"><h3>Crônica da jornada</h3>
+  <div class="row between"><button onclick="shiftPanelMonth(-1)">‹</button><b style="text-transform:capitalize">${monthName}</b><button onclick="shiftPanelMonth(1)">›</button></div>
+  <p class="small muted">${monthCount} missões no mês</p>
+  <div class="calGrid">${cal}</div>
+  <h4>Missões de ${sel}</h4>${selWorkouts.map(w=>`<div class="exRow"><span>${esc(w.routineName)}</span><span>${fmtKg(w.volumeKg||0)} · +${w.xp} XP</span></div>`).join('')||'<p class="muted">Nenhuma missão neste dia.</p>'}</div>`;
+}
+function shiftPanelMonth(d){ const base=state.panelMonth?new Date(state.panelMonth+'-01T00:00:00'):new Date(); base.setMonth(base.getMonth()+d); state.panelMonth=`${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,'0')}`; go('painel'); }
+function panelStats(){
+  const u=state.user;
+  if(!u.workouts.length) return `<div class="card"><h3>Habilidades</h3><p class="muted">Conclua sua primeira missão para ver as estatísticas.</p></div>`;
+  const vol=u.workouts.reduce((a,w)=>a+(w.volumeKg||0),0);
+  const reps=u.workouts.reduce((a,w)=>a+(w.repsTotal||0),0);
+  const cardioMin=u.workouts.reduce((a,w)=>a+(w.cardioMin||0),0);
+  const cardioKm=u.workouts.reduce((a,w)=>a+(w.cardioKm||0),0);
+  const days=new Set(u.workouts.map(w=>w.date)).size;
+  const f=state.graphFilter||'overview';
+  const pills=[['overview','Visão geral'],['muscle','Grupo muscular'],['duration','Duração'],['exercises','Ranking de exercícios']];
+  return `<div class="card"><h3>Habilidades</h3>
+  <div class="row">${pills.map(([k,l])=>`<button class="${f===k?'chip goldOn':''}" onclick="state.graphFilter='${k}';go('painel')">${l}</button>`).join('')}</div>
+  <div class="grid2">
+    <div class="card">Missões feitas<br><b>${u.workouts.length}</b></div><div class="card">Volume total<br><b>${fmtKg(vol)}</b></div>
+    <div class="card">Dias ativos<br><b>${days}</b></div><div class="card">Maior sequência<br><b>${u.streak} dia(s)</b></div>
+    <div class="card">Repetições totais<br><b>${reps}</b></div><div class="card">XP de missões<br><b>${u.totalXp}</b></div>
+    <div class="card">Tempo total de treino<br><b>${Math.round(u.workouts.reduce((a,w)=>a+(w.sets||[]).reduce((x,ex)=>x+ex.sets.length,0),0)*2)} min</b></div><div class="card">Tempo de cardio<br><b>${cardioMin} min · ${cardioKm} km</b></div>
+  </div>
+  ${f==='overview'?graphOverview():f==='duration'?graphDuration():f==='exercises'?graphExercises():graphData()}</div>`;
+}
+function graphOverview(){
+  const u=state.user;
+  const metric=state.overviewMetric||'volume';
+  const weeks=Array.from({length:12},()=>({volume:0,missions:0,cardio:0}));
+  const now=new Date();
+  u.workouts.forEach(w=>{ const d=new Date(w.date); const diff=Math.floor((now-d)/86400000); if(diff>=0&&diff<84){ const wi=11-Math.floor(diff/7); weeks[wi].volume+=(w.volumeKg||0); weeks[wi].missions++; weeks[wi].cardio+=(w.cardioMin||0); } });
+  const val=w=>metric==='volume'?w.volume:metric==='missions'?w.missions:w.cardio;
+  const max=Math.max(1,...weeks.map(val));
+  return `<p class="small"><b>Últimas 12 semanas</b></p>
+  <div class="row"><button class="${metric==='volume'?'chip goldOn':''}" onclick="state.overviewMetric='volume';go('painel')">Volume</button><button class="${metric==='missions'?'chip goldOn':''}" onclick="state.overviewMetric='missions';go('painel')">Missões</button><button class="${metric==='cardio'?'chip goldOn':''}" onclick="state.overviewMetric='cardio';go('painel')">Cardio</button></div>
+  ${weeks.map((w,i)=>{ const v=val(w); return `<div class="graphRow"><span>Sem ${i+1}</span><span>${metric==='volume'?fmtKg(v):metric==='cardio'?v+' min':v+' missões'}</span></div><div class="bar"><i style="width:${Math.round(v/max*100)}%"></i></div>`; }).join('')}`;
+}
+function graphDuration(){
+  const u=state.user;
+  const weeks=[0,0,0,0]; const now=new Date();
+  u.workouts.forEach(w=>{ const d=new Date(w.date); const diff=Math.floor((now-d)/86400000); if(diff>=0&&diff<28) weeks[3-Math.floor(diff/7)]+=(w.cardioMin||0)+((w.sets||[]).reduce((a,ex)=>a+ex.sets.length,0)*2); });
+  const max=Math.max(1,...weeks);
+  const avg=Math.round(weeks.reduce((a,b)=>a+b,0)/Math.max(1,weeks.filter(v=>v>0).length));
+  return `<p class="small"><b>Duração dos treinos por semana</b> · Sessão média: ${avg} min</p>
+  ${weeks.map((v,i)=>`<div class="graphRow"><span>Semana ${i+1}</span><span>${v} min</span></div><div class="bar"><i style="width:${Math.round(v/max*100)}%;background:var(--gold)"></i></div>`).join('')}`;
+}
+function graphExercises(){
+  const u=state.user;
+  const sort=state.exRankSort||'volume';
+  const agg={};
+  u.workouts.forEach(w=>{(w.sets||[]).forEach(ex=>{ const e=exById(ex.id); const a=agg[ex.id]=agg[ex.id]||{name:e?e.name:ex.id,sets:0,volume:0,max:0,freq:0};
+    a.sets+=ex.sets.length; a.freq++; ex.sets.forEach(s=>{ a.volume+=(s.reps||0)*(s.weight||0); a.max=Math.max(a.max,s.weight||0); }); }); });
+  const rows=Object.values(agg).sort((x,y)=>sort==='volume'?y.volume-x.volume:sort==='freq'?y.freq-x.freq:y.max-x.max).slice(0,8);
+  const max=Math.max(1,...rows.map(r=>sort==='volume'?r.volume:sort==='freq'?r.freq:r.max));
+  return `<p class="small"><b>Ranking de exercícios</b></p>
+  <div class="row"><button class="${sort==='volume'?'chip goldOn':''}" onclick="state.exRankSort='volume';go('painel')">Volume</button><button class="${sort==='freq'?'chip goldOn':''}" onclick="state.exRankSort='freq';go('painel')">Frequência</button><button class="${sort==='max'?'chip goldOn':''}" onclick="state.exRankSort='max';go('painel')">Maior carga</button></div>
+  ${rows.map((r,i)=>{ const v=sort==='volume'?r.volume:sort==='freq'?r.freq:r.max; const lbl=sort==='volume'?fmtKg(v):sort==='freq'?v+'x no treino':'máx. '+v+' kg';
+    return `<div class="graphRow"><span>${i+1}º ${esc(r.name)}</span><span>${lbl}</span></div><div class="bar"><i style="width:${Math.round(v/max*100)}%"></i></div>`; }).join('')||'<p class="muted">Sem dados ainda.</p>'}`;
+}
+function panelWeight(){
+  const u=state.user;
+  const ws=u.measurements.filter(m=>m.weight);
+  const last=ws[ws.length-1], first=ws[0];
+  const delta=ws.length>1?Math.round((last.weight-first.weight)*10)/10:0;
+  return `<div class="card"><h3>Peso e medidas</h3>
+  <div class="card"><b>Integração com apps de saúde</b><p class="small muted">Importa peso e cintura do app de saúde (últimos 90 dias), sem sobrescrever seus registros manuais. A sincronização é nativa — só existe no app das lojas, não nesta versão web de teste.</p></div>
+  <label class="small muted">Data</label><input id="mDate" type="date" value="${new Date().toISOString().slice(0,10)}" max="${new Date().toISOString().slice(0,10)}">
+  <div class="grid2">
+    <div><label class="small muted">Peso (kg)</label><input id="wKg" type="number" step="0.1" placeholder="kg"></div>
+    <div><label class="small muted">Cintura (cm)</label><input id="wWaist" type="number" placeholder="cm"></div>
+    <div><label class="small muted">Peito (cm)</label><input id="wChest" type="number" placeholder="cm"></div>
+    <div><label class="small muted">Braço (cm)</label><input id="wArm" type="number" placeholder="cm"></div>
+    <div><label class="small muted">Coxa (cm)</label><input id="wThigh" type="number" placeholder="cm"></div>
+    <div><label class="small muted">Quadril (cm)</label><input id="wHip" type="number" placeholder="cm"></div>
+  </div>
+  <button class="primary" onclick="addMeasure()">Salvar registro</button>
+  ${ws.length>1?`<h4>Evolução do peso</h4><p class="small">Mais recente: ${last.weight} kg · Variação: <span style="color:${delta<=0?'var(--sage)':'var(--terra)'}">${delta>0?'+':''}${delta} kg</span></p>
+  ${ws.slice(-8).map(m=>`<div class="graphRow"><span>${m.date}</span><span>${m.weight} kg</span></div><div class="bar"><i style="width:${Math.min(100,(m.weight/120)*100)}%"></i></div>`).join('')}`:''}
+  <h4>Histórico do corpo</h4>${u.measurements.slice().reverse().map((m,i)=>{ const idx=u.measurements.length-1-i; return `<div class="exRow"><span>${m.date} — Peso: ${m.weight?m.weight+' kg':'—'}${m.waist?` · Cintura: ${m.waist} cm`:''}${m.chest?` · Peito: ${m.chest} cm`:''}${m.arm?` · Braço: ${m.arm} cm`:''}${m.thigh?` · Coxa: ${m.thigh} cm`:''}${m.hip?` · Quadril: ${m.hip} cm`:''}</span><button onclick="deleteMeasure(${idx})">Excluir</button></div>`; }).join('')||'<p class="muted">Nenhum registro ainda. Anote seu peso e medidas para acompanhar a evolução.</p>'}</div>`;
+}
+function deleteMeasure(idx){
+  showModal(`<h3>Excluir este registro?</h3><div class="row"><button class="primary" onclick="state.user.measurements.splice(${idx},1);saveDB();closeModal();go('painel')">Sim, excluir</button><button onclick="closeModal()">Voltar</button></div>`);
+}
+function panelReport(){
+  const u=state.user;
+  const base=state.reportMonth?new Date(state.reportMonth+'-01T00:00:00'):new Date();
+  const y=base.getFullYear(), mo=base.getMonth();
+  const ym=`${y}-${String(mo+1).padStart(2,'0')}`;
+  const prev=new Date(y,mo-1,1); const pym=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`;
+  const cur=u.workouts.filter(w=>w.date.slice(0,7)===ym);
+  const prv=u.workouts.filter(w=>w.date.slice(0,7)===pym);
+  const stats=(ws)=>({missions:ws.length,days:new Set(ws.map(w=>w.date)).size,volume:ws.reduce((a,w)=>a+(w.volumeKg||0),0),xp:ws.reduce((a,w)=>a+(w.xp||0),0),coins:ws.reduce((a,w)=>a+(w.coins||0),0),records:ws.reduce((a,w)=>a+(w.prCount||0),0),cardioMin:ws.reduce((a,w)=>a+(w.cardioMin||0),0),cardioKm:ws.reduce((a,w)=>a+(w.cardioKm||0),0)});
+  const c=stats(cur), p=stats(prv);
+  const delta=(a,b,invert)=>{ if(!b) return '—'; const pct=Math.round((a-b)/b*100); const good=invert?pct<0:pct>0; return `<span style="color:${good?'var(--sage)':'var(--terra)'}">${pct>0?'▲':pct<0?'▼':'—'} ${Math.abs(pct)}%</span>`; };
+  const monthName=new Date(y,mo,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const byDay={}; cur.forEach(w=>{ byDay[w.date]=(byDay[w.date]||0)+(w.volumeKg||0); });
+  const bestDay=Object.entries(byDay).sort((a,b)=>b[1]-a[1])[0];
+  const exCnt={}; cur.forEach(w=>{(w.sets||[]).forEach(ex=>{ const e=exById(ex.id); if(e) exCnt[e.name]=(exCnt[e.name]||0)+ex.sets.length; }); });
+  const topEx=Object.entries(exCnt).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const card=(l,v,d)=>`<div class="card">${l}<br><b>${v}</b><br><span class="small muted">vs. mês anterior ${d}</span></div>`;
+  return `<div class="card"><h3>Crônica de ${monthName}</h3>
+  <div class="row between"><button onclick="shiftReportMonth(-1)">‹</button><b style="text-transform:capitalize">${monthName}</b><button onclick="shiftReportMonth(1)">›</button></div>
+  ${cur.length?`<div class="grid2">
+    ${card('Missões feitas',c.missions,delta(c.missions,p.missions))}
+    ${card('Dias de treino',c.days,delta(c.days,p.days))}
+    ${card('Volume total',fmtKg(c.volume),delta(c.volume,p.volume))}
+    ${card('XP',c.xp,delta(c.xp,p.xp))}
+    ${card('Moedas',c.coins,delta(c.coins,p.coins))}
+    ${card('Recordes',c.records,delta(c.records,p.records))}
+    ${card('Tempo de cardio',c.cardioMin+' min',delta(c.cardioMin,p.cardioMin))}
+    ${card('Distância de cardio',c.cardioKm+' km',delta(c.cardioKm,p.cardioKm))}
+  </div>
+  ${bestDay?`<div class="card"><b>Melhor dia</b><br>${new Date(bestDay[0]+'T00:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})} · ${fmtKg(bestDay[1])}</div>`:''}
+  ${topEx.length?`<div class="card"><b>Exercícios em destaque</b>${topEx.map(([n,v])=>`<div class="exRow"><span>${esc(n)}</span><span>${v} séries</span></div>`).join('')}</div>`:''}`
+  :'<p class="muted">Nenhuma missão concluída neste mês.</p>'}</div>`;
+}
+function shiftReportMonth(d){ const base=state.reportMonth?new Date(state.reportMonth+'-01T00:00:00'):new Date(); base.setMonth(base.getMonth()+d); state.reportMonth=`${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,'0')}`; go('painel'); }
+function panelTrainer(){
+  const u=state.user;
+  if(!isPro()) return `<div class="card"><h3>Personal trainer IA</h3><p>🔒 <b>Recurso PRO</b></p><p class="muted">O personal trainer de IA monta treinos personalizados para o seu objetivo, sua agenda e seus equipamentos.</p><button class="goldBtn" onclick="state.panelView='pro';go('painel')">FitRPG PRO</button></div>`;
+  return `<div class="card"><h3>Personal trainer IA</h3><p class="muted">Monte seu plano em 4 passos. A geração roda em segundo plano — pode fechar o app, o plano fica salvo aqui.</p>
+  <button class="primary" onclick="aiTrainer()">Criar meu plano</button>
+  ${u.aiPlan?`<h4>Seu plano ficou pronto</h4>${u.aiPlan.map(p=>`<div class="card"><b>Dia ${p.day} — ${esc(p.title||'Treino')}</b><p class="small">${(p.exercises||[]).join(' · ')}</p><button onclick="saveAiDayAsRoutine(${p.day})">Salvar dia como rotina</button></div>`).join('')}`:'<p class="muted">Nenhum plano ainda.</p>'}</div>`;
+}
+function saveAiDayAsRoutine(day){
+  const p=(state.user.aiPlan||[]).find(x=>x.day===day); if(!p) return;
+  const exs=(p.exerciseIds||[]).map(id=>({id:id,sets:3,reps:10,weight:20}));
+  state.user.routines.push({name:p.title||('Treino IA — Dia '+day),exercises:exs.length?exs:[{id:'supino-reto',sets:3,reps:10,weight:20}]});
+  saveDB(); alert('Rotina salva!');
+}
+function panelPro(){
+  const u=state.user;
+  const tier=state.proTier||'annual';
+  const feats=[
+    ['Personal trainer de IA','Treinos personalizados para seu objetivo e sua rotina'],
+    ['Missões ilimitadas','Mais de uma missão por dia, sem teto'],
+    ['Zero anúncios','Nada entre você e a próxima série'],
+    ['Grátis no PRO','Seu plano PRO libera todas as peças: equipe qualquer uma sem gastar moedas, enquanto o plano estiver ativo.'],
+    ['Estatísticas completas','Todo o seu progresso, semana a semana'],
+  ];
+  if(isPro()) return `<div class="card"><h3>FitRPG PRO</h3><p class="sage"><b>PRO ativo</b></p><p>Plano ${u.plan} ativo. Missões ilimitadas, personal IA liberado e nenhum anúncio. Bom treino, ${heroWord()}!</p>
+  <p class="small muted">Preços de referência (teste, sem cobrança): Mensal R$ 12,90 · Anual R$ 99,90 · Vitalício R$ 429,90.</p>
+  <button onclick="cancelPro()">Voltar ao plano gratuito</button></div>`;
+  return `<div class="card"><h3>FitRPG PRO</h3><p class="muted">A jornada completa, sem limites.</p>
+  ${feats.map(([t,s])=>`<div class="exRow"><span><b>${t}</b><br><span class="muted small">${s}</span></span></div>`).join('')}
+  <div class="row">${D.PRO_PLANS.map(p=>`<button class="${tier===p.id?'chip goldOn':''}" onclick="state.proTier='${p.id}';go('painel')"><b>${p.name}</b><br>${p.price}${p.id==='annual'?' <span class="pill">Economize 33%</span>':''}</button>`).join('')}</div>
+  <p class="small muted">${tier==='monthly'?'Cobrado mensalmente':tier==='annual'?'Cobrado anualmente':'Pague uma vez'} · Protótipo: a ativação é imediata e nenhuma cobrança real é feita.</p>
+  <button class="goldBtn" style="width:100%" onclick="subscribePro('${tier}')">Assinar o plano ${tier==='monthly'?'Mensal':tier==='annual'?'Anual':'Vitalício'}</button>
+  <p class="small muted">Compre elmos, armaduras, armas e capas com moedas e equipe na hora.</p></div>`;
+}
+function subscribePro(tier){ const u=state.user; u.plan=tier==='monthly'?'pro_monthly':tier==='annual'?'pro_annual':'pro_lifetime'; u.proTest=true; saveDB(); alert('PRO ativado (teste, sem cobrança)!'); go('painel'); }
+function cancelPro(){
+  showModal(`<h3>Cancelar o PRO e voltar ao gratuito?</h3><div class="row"><button class="primary" onclick="state.user.plan='free';state.user.proTest=false;saveDB();closeModal();go('painel')">Sim, cancelar</button><button onclick="closeModal()">Voltar</button></div>`);
+}
+function randomAvatar(){
+  const u=state.user, av=u.avatar;
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  av.hairStyle=pick(D.HAIR_STYLES).id; av.hairColor=pick(D.HAIR_COLORS); av.eyeColor=pick(D.EYE_COLORS); av.skin=pick(D.SKINS);
+  av.eyeStyle=pick(D.EYE_STYLES).id; av.browStyle=pick(D.BROW_STYLES).id; av.mouthStyle=pick(D.MOUTHS).id; av.blushStyle=pick(D.BLUSH_STYLES).id; av.outfitColor=pick(D.OUTFIT_COLORS);
+  saveDB(); syncProfileToSupabase(); go('avatar');
+}
+function saveAppearance(){ saveDB(); syncProfileToSupabase(); alert('Aparência salva! Sua '+heroWord()+' está pronta para a próxima missão.'); go('avatar'); }
+function switchTestAccount(email){
+  if(MODE==='supabase'){ alert('No modo Supabase, saia e entre com a outra conta na tela de login.'); return; }
+  sessionStorage.setItem(SES_KEY,email); state.user=db.users[email]; enterApp();
+}
+function toggleAiMuscle(btn,m){ const s=state.aiSel; const i=s.muscles.indexOf(m); if(i>=0){ s.muscles.splice(i,1); btn.classList.remove('on'); } else { if(s.muscles.length>=3){ alert('Escolha até 3 grupos musculares.'); return; } s.muscles.push(m); btn.classList.add('on'); } }
+function setAiDays(btn,d){ state.aiSel.days=d; [...document.querySelectorAll('#aiDaysRow .chip')].forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
+function setAiTime(btn,t){ state.aiSel.time=t; [...document.querySelectorAll('#aiTimeRow .chip')].forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
+function setAiChip(btn,row,val){ const map={aiSplitRow:'split',aiEquipRow:'equip',aiExpRow:'exp',aiCardioRow:'cardio'}; state.aiSel[map[row]]=val; [...document.querySelectorAll('#'+row+' .chip')].forEach(b=>b.classList.remove('on')); btn.classList.add('on'); }
+function updateHeaderBadge(){ const b=$('#backpackBtn'); if(!b||!state.user) return; const ready=(state.user.loot||[]).filter(l=>!l.used).length; b.innerHTML=`${ICONS.backpack} Mochila${ready?` <span class="pill">${ready}</span>`:''}`; }
 // Restaurar sessão por aba
-(function init(){ $('#modeLine').textContent = MODE==='supabase' ? 'Modo: Supabase (compartilhado)' : 'Modo: local (neste navegador — configure o Supabase em config.js para sincronizar entre dispositivos)'; const s=sessionStorage.getItem(SES_KEY); if(s && db.users[s]){ state.user=db.users[s]; enterApp(); } })();
+(function init(){ const ml=$('#modeLine'); if(ml) ml.textContent = MODE==='supabase' ? 'Modo: Supabase (compartilhado)' : 'Modo: local (neste navegador — configure o Supabase em config.js para sincronizar entre dispositivos)'; const s=sessionStorage.getItem(SES_KEY); if(s && db.users[s]){ state.user=db.users[s]; enterApp(); } })();
