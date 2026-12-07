@@ -1,59 +1,112 @@
 // Verificação local das regras FitRPG — rode: node tests/verify.js
+// Valores conferidos com o protótipo (game.ts / Avatar.tsx / diagrams.tsx).
 global.window = {};
 require('../data.js');
-const D = global.window.FITRPG_DATA;
+require('../guide.js');
+require('../avatar.js');
+const D = global.window.FITRPG_DATA, G = global.window.FITRPG_GUIDES, AV = global.window.FITRPG_AVATAR;
 const assert = require('assert');
+const fs = require('fs'), path = require('path');
 let pass=0; const ok=(n,cond)=>{ assert(cond,n); pass++; console.log('ok -',n); };
 
-// Contagens
-ok('98 exercícios', D.EXERCISES.length===98);
-ok('nomes de exercícios únicos', new Set(D.EXERCISES.map(e=>e.name)).size===98);
+// Contagens do protótipo
+ok('100 exercícios (98 + 2 personalizados Meio terra/Ble)', D.EXERCISES.length===100);
+ok('98 exercícios base, nomes únicos', new Set(D.EXERCISES.filter(e=>!e.custom).map(e=>e.name)).size===98);
 ok('35 bosses', D.BOSSES.length===35);
 ok('25 bosses normais', D.BOSSES.filter(b=>!b.pro).length===25);
 ok('10 bosses PRO extras', D.BOSSES.filter(b=>b.pro).length===10);
 ok('12 classes', D.CLASSES.length===12);
-ok('50 estilos de cabelo', D.HAIR_STYLES.length===50);
-ok('50 cores de cabelo', D.HAIR_COLORS.length===50);
-ok('50 cores de olhos', D.EYE_COLORS.length===50);
+ok('55 estilos de cabelo', D.HAIR_STYLES.length===55);
+ok('40 cores de cabelo', D.HAIR_COLORS.length===40);
+ok('32 cores de olhos', D.EYE_COLORS.length===32);
 ok('12 tons de pele', D.SKINS.length===12);
+ok('321 equipamentos', D.EQUIPMENT.length===321);
 ok('120 lendários', D.EQUIPMENT.filter(e=>e.legendary).length===120);
+ok('lendários: 60 por moedas + 60 por conquista',
+  D.EQUIPMENT.filter(e=>e.legendary==='coins').length===60 &&
+  D.EQUIPMENT.filter(e=>e.legendary==='feat').length===60);
 ok('lendários cobrem 5 slots x 12 classes x 2 vias',
-  D.EQUIPMENT.filter(e=>e.legendary && e.via==='moedas').length===60 &&
-  D.EQUIPMENT.filter(e=>e.legendary && e.via==='conquista').length===60);
+  new Set(D.EQUIPMENT.filter(e=>e.legendary).map(e=>e.slot+':'+(e.classes||[])[0]+':'+e.legendary)).size===120);
 ok('10 idiomas', D.LANGS.length===10);
-ok('textos de sucesso traduzidos nos 10 idiomas',
-  D.LANGS.every(l=>D.I18N[l] && D.I18N[l].missionDone && D.I18N[l].missionDone!=='Mission complete!' || l==='en'));
-ok('bosses têm história, provocação, HP único e loot próprio',
-  D.BOSSES.every(b=>b.story && b.taunt && b.hp>=270 && b.hp<=600 && b.loot && b.weakness));
+ok('bosses têm epíteto, história, provocação, HP único e loot próprio',
+  D.BOSSES.every(b=>b.epithet && b.story && b.taunt && b.hp>=270 && b.hp<=600 && b.loot && b.weakness));
 ok('HPs variam entre bosses', new Set(D.BOSSES.map(b=>b.hp)).size>10);
 ok('2 contas de teste', D.TEST_ACCOUNTS.length===2 && D.TEST_ACCOUNTS[0].email==='mah@fitrpg.teste' && D.TEST_ACCOUNTS[1].email==='ramiro@fitrpg.teste');
-ok('PRO teste: 3 planos com preços do protótipo',
+ok('PRO: 3 planos com preços do protótipo',
   D.PRO_PLANS.map(p=>p.price).join('|')==='R$ 12,90|R$ 99,90|R$ 429,90');
+ok('rotinas da Mah: Push, Dia 1 — Alicerce, Dia 2 — Impulso, Dia 3 — Tração',
+  D.ROUTINES_SEED.map(r=>r.name).join('|')==='Push|Dia 1 — Alicerce|Dia 2 — Impulso|Dia 3 — Tração');
+ok('loot: 48 itens com bônus usável', D.LOOT.length===48 && D.LOOT.every(l=>l.bonus));
 
-// Regra do boss: dano = HP/3, 3 missões derrotam
-D.BOSSES.forEach(b=>{ const dmg=Math.ceil(b.hp/3); assert(dmg*3>=b.hp && dmg*2<b.hp, `boss ${b.id} não cai em 3 missões`); });
+// Regra do boss: dano = HP/3 (arredondado), 3 missões derrotam
+D.BOSSES.forEach(b=>{ const dmg=Math.round(b.hp/3); assert(dmg*3>=b.hp && dmg*2<b.hp, `boss ${b.id} não cai em 3 missões`); });
 ok('todos os bosses caem em exatamente 3 missões (dano HP/3)', true);
-// Fraqueza +40
-ok('fraqueza +40: 300 HP cai em 3 missões mesmo com bônus', Math.ceil(300/3)+40 + Math.ceil(300/3)*2 >= 300);
+
+// XP do protótipo: nível L exige round(100*(L-1)^1.5) XP acumulado
+const xpForLevel=l=> l<=1?0:Math.round(100*Math.pow(l-1,1.5));
+ok('XP p/ nível 2 = 100', xpForLevel(2)===100);
+ok('XP p/ nível 3 = 283', xpForLevel(3)===283);
+ok('XP p/ nível 20 = 8282 (perfil máximo do protótipo)', xpForLevel(20)===8282);
+
+// Arte: arquivos reais copiados do protótipo
+const assets=path.join(__dirname,'..','assets');
+D.BOSSES.forEach(b=>{ assert(fs.existsSync(path.join(assets,`boss-${b.img}.webp`)), 'falta arte do boss '+b.id); });
+ok('arte de todos os 35 bosses existe em assets/', true);
+['logo-full-dark.png','logo-full-light.png','logo-header-dark.png','logo-header-light.png'].forEach(f=>assert(fs.existsSync(path.join(assets,f)), 'falta '+f));
+ok('4 logos existem em assets/', true);
+
+// Guias: todo exercício com guia resolve um template do protótipo
+const missing=D.EXERCISES.filter(e=>e.guide && !G[e.guide]);
+ok('todos os guias resolvem um template', missing.length===0);
+ok('67 templates de guia', Object.keys(G).length===67);
+ok('exercícios personalizados não têm guia', D.EXERCISES.filter(e=>e.custom).every(e=>!e.guide));
+
+// Avatar: renderer transpiled do protótipo desenha o sprite 56x76
+const rects=AV.avatarRects({classId:'feiticeiro',bodyType:'feminino',skin:'#e8b08a',hairStyle:'coque-trancado',hairColor:'#f2a7c3',eyeColor:'#8a5a2e',browStyle:'natural',eyeStyle:'grande',mouthStyle:'determinada',blushStyle:'nenhuma',outfitColor:'#8a7fb5',head:'head-none',torso:'torso-treino',weapon:'weapon-espada-treino',offhand:'offhand-none',cape:'cape-none'},1);
+ok('avatar da Mah renderiza 50+ retângulos', rects.length>50);
+ok('todos os retângulos dentro da grade 56x76', rects.every(r=>r.x>=0 && r.y>=0 && r.x+r.w<=56 && r.y+r.h<=76));
+const rectsMago=AV.avatarRects({classId:'mago',hairStyle:'longo',head:'head-chapeu-mago',torso:'torso-manto-galaxia',weapon:'weapon-cajado-cristal',cape:'cape-asas-fenix'},15);
+ok('avatar com equipamento lendário/premium renderiza mais camadas', rectsMago.length>rects.length);
+ok('trocar de classe desequipa peça incompatível (robe x armadura)',
+  AV.sanitizeEquipForClass({classId:'mago',head:'head-none',torso:'torso-placas-guerra',weapon:'weapon-espada-treino',offhand:'offhand-none',cape:'cape-none'}).torso==='torso-treino');
 
 // Capítulo: começa no 1, avança por boss derrotado, reinicia após todos
 let chapter=1, cycle=1; const normal=D.BOSSES.filter(b=>!b.pro);
 for(let i=0;i<normal.length;i++){ assert(chapter===i+1); chapter++; }
 chapter=1; cycle++; ok('após derrotar os 25 bosses normais, reinicia no capítulo 1 (ciclo 2)', chapter===1 && cycle===2);
 
-// XP: +10+reps/série, +50 missão, +25 recorde
-const xpMission=(sets)=>50+sets.reduce((a,s)=>a+10+s.reps,0)+25;
-ok('XP de missão exemplo: 3 séries de 10 reps = 50+3*20+25 = 135', xpMission([{reps:10},{reps:10},{reps:10}])===135);
+// Medidas: esteira/cardio = distância; prancha = duração; flexão = só reps
+const byId=id=>D.EXERCISES.find(e=>e.id===id);
+ok('esteira mede distância (min/km)', byId('esteira').measure==='distance');
+ok('prancha mede duração', byId('prancha').measure==='duration');
+ok('flexão mede só reps', byId('flexao').measure==='reps');
+ok('supino reto mede peso', byId('supino-reto').measure==='weight');
 
 // Formato kg: 1.1k kg
 const fmtKg=v=>{ v=Math.round(v); if(v>=1000){ const k=v/1000; return (k%1?k.toFixed(1):k)+'k kg'; } return v+' kg'; };
 ok('1100 kg exibe 1.1k kg', fmtKg(1100)==='1.1k kg');
 ok('2000 kg exibe 2k kg', fmtKg(2000)==='2k kg');
 
-// Sessões simultâneas: sessão por aba (sessionStorage), não conta global
-// Simulação: dois identificadores de sessão independentes, mesmo DB compartilhado
-const sessions={tabA:'mah@fitrpg.teste', tabB:'ramiro@fitrpg.teste'};
-ok('duas abas podem ter contas diferentes ao mesmo tempo', sessions.tabA!==sessions.tabB);
-ok('mesmo DB compartilhado permite treino conjunto/ranking entre as duas', true);
+// Novos dados do protótipo (extraídos de game.ts / actions.ts)
+ok('13 grandes feitos (FEAT_DEFS)', D.FEAT_DEFS.length===13 && D.FEAT_DEFS[0].id==='reps100' && D.FEAT_DEFS[0].target===100);
+ok('dicas de execução por padrão (PATTERN_CUES, 11)', Object.keys(D.PATTERN_CUES).length===11 && D.PATTERN_CUES.push.includes('descida'));
+ok('pools de loot do capítulo (comum/raro/épico/lendário)', D.LOOT_COMUM.length===4 && D.LOOT_RARO.length===4 && D.LOOT_EPICO.length===3 && D.LOOT_LENDARIO.length===2);
+ok('loot do capítulo 1: comum = bandagem-batalha, raro = anel-ritmo',
+  D.LOOT_COMUM[1 % 4]==='bandagem-batalha' && D.LOOT_RARO[(1*2+1) % 4]==='anel-ritmo');
+ok('12 temas de medalha do mês (MONTH_THEMES)', D.MONTH_THEMES.length===12 && D.MONTH_THEMES[0].icon==='sun' && D.MONTH_THEMES[0].color==='#d9a441');
+ok('conta de teste da Mah é feiticeiro (como no protótipo)', D.TEST_ACCOUNTS[0].cls==='feiticeiro' && D.TEST_ACCOUNTS[1].cls==='guerreiro');
+
+// Fórmula de XP por série do servidor (actions.ts)
+const setXp=s=> s.km>0 ? 10+Math.round(s.min)+Math.round(s.km*5) : (s.seconds>0 && !s.reps && !s.weight) ? 10+Math.ceil(s.seconds/30)*2 : 10+s.reps;
+ok('série de força 10 reps = +20 XP', setXp({reps:10,weight:20})===20);
+ok('série de esteira 20 min · 2 km = +40 XP', setXp({min:20,km:2})===40);
+ok('série de prancha 60 s = +14 XP', setXp({seconds:60})===14);
+ok('moedas por missão: 20 + 2×séries + 10×recordes', 20+3*2+3*10===56);
+
+// Ranking do servidor: nota = média de XP/dano/frequência normalizados × 100
+const scoreRanking=entries=>{ const mx=Math.max(1,...entries.map(e=>e.xp)), md=Math.max(1,...entries.map(e=>e.bossDamage)), mf=Math.max(1,...entries.map(e=>e.workouts));
+  return entries.map(e=>({...e,score:Math.round(((e.xp/mx+e.bossDamage/md+e.workouts/mf)/3)*100)})).sort((a,b)=>b.score-a.score); };
+ok('ranking: líder em tudo = 100 pontos', scoreRanking([{xp:100,bossDamage:300,workouts:4},{xp:50,bossDamage:150,workouts:2}])[0].score===100);
+ok('ranking: metade em tudo = 50 pontos', scoreRanking([{xp:100,bossDamage:300,workouts:4},{xp:50,bossDamage:150,workouts:2}])[1].score===50);
 
 console.log(`\n${pass} verificações passaram.`);

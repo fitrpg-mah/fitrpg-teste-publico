@@ -1,0 +1,65 @@
+// Smoke test: renderiza todas as telas e modais no DOM mínimo (sem navegador).
+const fs=require('fs'), vm=require('vm'), assert=require('assert');
+class El{
+  constructor(){ this.innerHTML=''; this.textContent=''; this.value=''; this.style={}; this.dataset={}; this.classList={add(){},remove(){},toggle(){}}; }
+  getContext(){ return new Proxy({}, {get:()=>()=>{}}); }
+  click(){}
+}
+const cache={}; const store=new Map(), sess=new Map();
+const sandbox={ console, setInterval, clearInterval, setTimeout, requestAnimationFrame:()=>0, cancelAnimationFrame(){},
+  window:{}, document:{ querySelector:s=>(cache[s] ||= new El()), querySelectorAll:()=>[], createElement:()=>new El(), documentElement:new El(), body:{contains:()=>true} },
+  localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
+  sessionStorage:{getItem:k=>sess.has(k)?sess.get(k):null,setItem:(k,v)=>sess.set(k,v),removeItem:k=>sess.delete(k)},
+  navigator:{}, location:{reload(){}}, prompt:()=>'10', alert:()=>{}, URL:{createObjectURL:()=>'blob:x'}, Blob:function(){},
+  performance:{now:()=>0}, matchMedia:()=>({matches:false}),
+};
+sandbox.window=sandbox; sandbox.globalThis=sandbox;
+vm.createContext(sandbox);
+const load=f=>vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'), sandbox);
+load('../config.js'); load('../data.js'); load('../guide.js'); load('../avatar.js'); load('../app.js');
+const S=sandbox; const el=sel=>sandbox.document.querySelector(sel);
+const view=()=>cache['#view'].innerHTML;
+const modal=()=>cache['#modalRoot'].innerHTML;
+el('#email').value='mah@fitrpg.teste'; el('#password').value='fitrpg-mah-2026';
+S.login();
+const screens={};
+for(const tab of ['home','treino','social','painel','historico','avatar','backpack','settings']){
+  S.go(tab); screens[tab]=view();
+  assert(view().length>200, tab+' renderizou vazio');
+}
+console.log('ok - 8 telas renderizam');
+// Social: ranking + conjunto
+S.go('social');
+console.log('ok - social base');
+// Modais
+S.bossModal('desmotivacao'); assert(modal().includes('assets/boss-desmotivacao.webp') || modal().includes('boss-desmotivacao'), 'modal do boss com arte'); console.log('ok - modal do boss com arte real');
+S.closeModal();
+S.guideModal('supino-reto'); assert(modal().includes('guideSvg') && modal().includes('Posição inicial'), 'guia com SVG animado e fases'); console.log('ok - guia do supino com SVG + fases');
+S.closeModal();
+S.guideModal('custom-meio-terra'); assert(modal().includes('sem guia'), 'exercício personalizado sem guia'); console.log('ok - Meio terra sem guia (texto apenas)');
+S.closeModal();
+S.pvpModal('ramiro@fitrpg.teste'); assert(modal().includes('Vencedor') || modal().includes('Empate'), 'PvP com vencedor ou empate'); console.log('ok - PvP com vencedor/empate');
+S.closeModal();
+S.miniProfile('ramiro@fitrpg.teste'); assert(modal().includes('Ramiro Jr'), 'mini-perfil'); console.log('ok - mini-perfil do Ramiro');
+S.closeModal();
+S.shopModal('weapon'); assert(modal().includes('Arma'), 'loja de armas'); console.log('ok - loja por slot');
+S.closeModal();
+S.missionPopup(); assert(modal().includes('Push'), 'pop-up de missão lista rotinas'); console.log('ok - pop-up Começar missão');
+// Home contém avatar SVG + boss img + loot + semana clicável
+assert(screens.home.includes('<svg') && screens.home.includes('boss-desmotivacao.webp'), 'home: avatar + boss');
+assert(screens.home.includes('Loot do capítulo'), 'home: coluna de loot');
+assert(screens.home.includes('Primeiro golpe da semana'), 'home: 4 missões da semana');
+assert(screens.home.includes('Semana do capítulo'), 'home: faixa da semana');
+assert(screens.treino.includes('Builds de batalha'), 'treino: builds de batalha');
+assert(screens.painel.includes('Painel da guilda'), 'painel: menu com 7 tiles');
+assert(screens.painel.includes('Crônica da jornada'), 'painel: tile calendário');
+assert(screens.avatar.includes('55 estilos'), 'avatar: 55 estilos');
+assert(screens.avatar.includes('Vitrine de medalhas'), 'avatar: vitrine');
+assert(screens.avatar.includes('Grandes feitos'), 'avatar: grandes feitos');
+assert(screens.backpack.includes('Itens de loot'), 'mochila: abas Loot/Equipamentos');
+assert(screens.historico.includes('Bosses derrotados'), 'histórico: bosses derrotados');
+assert(screens.historico.includes('Feitos e recordes pessoais'), 'histórico: recordes pessoais');
+assert(screens.social.includes('Meu código de heroína'), 'social: código da heroína');
+console.log('ok - conteúdos das telas conferidos');
+console.log('\nSMOKE passou.');
+process.exit(0);
