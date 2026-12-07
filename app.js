@@ -127,7 +127,9 @@ async function login(){
     if(error){ alert('Login Supabase falhou: '+error.message+' — crie o usuário em Authentication e rode seed.sql (ver DEPLOY-FREE.md).'); return; }
     const {data:prof}=await sb.from('profiles').select('*').eq('id',data.user.id).single();
     if(!prof){ alert('Perfil não encontrado no Supabase. Rode supabase/seed.sql com o UUID deste usuário.'); return; }
-    state.user=mapSupabaseProfile(prof); await loadSupabaseData(prof.id); enterApp(); return;
+    state.user=mapSupabaseProfile(prof);
+    try{ await loadSupabaseData(prof.id); }catch(e){ console.warn('Não foi possível carregar os dados salvos; entrando com o perfil.', e); }
+    enterApp(); return;
   }
   const acc=D.TEST_ACCOUNTS.find(a=>a.email===email);
   if(!acc || acc.password!==pw){ alert('E-mail ou senha inválidos. Use as contas de teste da tela de login.'); return; }
@@ -140,6 +142,30 @@ function mapSupabaseProfile(p){
   return Object.assign(base,{heroName:p.hero_name,name:p.hero_name,base:p.base,classId:p.class_id,code:p.code,level:p.level,totalXp:p.total_xp,coins:p.coins,streak:p.streak,plan:p.plan,proTest:p.pro_test,chapter:p.chapter,cycle:p.cycle,bossId:p.boss_id,bossHp:p.boss_hp,avatar:av,supabaseId:p.id});
 }
 function logout(){ sessionStorage.removeItem(SES_KEY); state.user=null; location.reload(); }
+
+// ---------- Supabase: carregar e salvar dados (estas funções faltavam e o login travava sem erro) ----------
+async function loadSupabaseData(id){
+  if(!sb) return;
+  const u=state.user;
+  try{ const {data}=await sb.from('routines').select('*').eq('owner',id); if(data && data.length){ u.routines=data.map(r=>({name:r.name, exercises:(r.exercises||[]).map(e=> typeof e==='string'?{id:e,sets:3,reps:10,weight:0}:{id:e.exerciseId||e.id,sets:e.sets||3,reps:e.reps||10,weight:e.weightKg||e.weight||0})})); } }catch(e){ console.warn('loadSupabaseData routines falhou', e); }
+  try{ const {data}=await sb.from('workouts').select('*').eq('owner',id).order('created_at',{ascending:false}); if(data){ u.workouts=data.map(w=>({routineName:w.routine_name,date:(w.date||'').slice(0,10),xp:w.xp||0,volumeKg:Number(w.volume_kg)||0,cardioMin:w.cardio_min||0,cardioKm:Number(w.cardio_km)||0,sets:w.sets||[],bossDamage:w.boss_damage||0,bossDefeated:!!w.boss_defeated,repsTotal:0})); } }catch(e){ console.warn('loadSupabaseData workouts falhou', e); }
+  try{ const {data}=await sb.from('boss_defeats').select('*').eq('owner',id); if(data){ u.bossDefeats=data.map(d=>({bossId:d.boss_id,chapter:d.chapter,cycle:d.cycle,date:(d.defeated_at||'').slice(0,10)})); } }catch(e){ console.warn('loadSupabaseData boss_defeats falhou', e); }
+  try{ const {data}=await sb.from('measurements').select('*').eq('owner',id).order('date',{ascending:false}); if(data){ u.measurements=data.map(m=>({date:m.date,weight:m.weight_kg!=null?Number(m.weight_kg):null,waist:m.waist_cm!=null?Number(m.waist_cm):null,chest:null,arm:null,thigh:null,hip:null})); } }catch(e){ console.warn('loadSupabaseData measurements falhou', e); }
+  try{ const {data}=await sb.from('loot_items').select('*').eq('owner',id); if(data){ u.loot=data.map(l=>{ const def=D.LOOT.find(x=>x.id===l.loot_id); return {lootId:l.loot_id,name:def?def.name:l.loot_id,bonus:def?def.bonus:'',kind:def?def.kind:'',value:def?def.value:0,value2:def?def.value2:0,used:!!l.used}; }); } }catch(e){ console.warn('loadSupabaseData loot_items falhou', e); }
+  try{ const {data}=await sb.from('medals').select('*').eq('owner',id); if(data){ u.medals=data.map(m=>({id:m.medal_id,month:m.month,showcase:!!m.showcase})); } }catch(e){ console.warn('loadSupabaseData medals falhou', e); }
+  try{ const {data}=await sb.from('friendships').select('friend_id').eq('user_id',id); if(data && data.length){ const ids=data.map(f=>f.friend_id); const {data:profs}=await sb.from('profiles').select('id,email').in('id',ids); if(profs){ db.friendships[u.email]=profs.map(p=>p.email); } } }catch(e){ console.warn('loadSupabaseData friendships falhou', e); }
+}
+async function supabaseInsert(table,row){
+  if(!sb) return null;
+  try{ const {data,error}=await sb.from(table).insert(row).select().single(); if(error){ console.warn('Supabase insert falhou em '+table, error.message); return null; } return data; }
+  catch(e){ console.warn('Supabase insert falhou em '+table, e); return null; }
+}
+async function syncProfileToSupabase(){
+  if(MODE!=='supabase'||!sb||!state.user||!state.user.supabaseId) return;
+  const u=state.user;
+  try{ await sb.from('profiles').update({hero_name:u.heroName,base:u.base,class_id:u.classId,level:u.level,total_xp:u.totalXp,coins:u.coins,streak:u.streak,plan:u.plan,pro_test:u.proTest,chapter:u.chapter,cycle:u.cycle,boss_id:u.bossId,boss_hp:u.bossHp,avatar:u.avatar,equipped:u.equipped||{}}).eq('id',u.supabaseId); }
+  catch(e){ console.warn('syncProfileToSupabase falhou', e); }
+}
 function enterApp(){ $('#splash').classList.add('hidden'); $('#main').classList.remove('hidden'); applyTheme(); renderTabs(); go('home'); }
 
 // ---------- Navegação ----------
